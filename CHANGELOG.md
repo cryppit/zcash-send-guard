@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+**Will this signed transaction be accepted?**
+
+- New `checkTxAcceptance(txHex, { network, height })`: for the block at `height` (tip + 1), checks the transaction
+  version the upgrade in effect accepts (NU7: v5 and v6; NU8: v5, v6 and v7), the version group ID, the consensus
+  branch ID and the expiry height (not past it, at most 499,999,999), and lists every problem with a code and a
+  message, plus `unchecked`: what it does not look at (signatures and proofs, the coins spent, the fee and the body).
+  It needs the whole transaction: fewer than 64 bytes is an error, and so is a header that is no Zcash format (Sprout
+  v1/v2, or v3 to v7 with fOverwintered), such as a pasted txid. A branch ID no upgrade uses is refused as such, not
+  as an outdated app.
+- Fix: `checkTxUpgrade` answered `ok: null` ("can't be checked") for a v4 transaction after NU7. NU7 and NU8 accept
+  only v5, v6 and v7 (Zebra refuses v4 from NU7 on), so it now answers `ok: false` with the outdated-app message;
+  under NU6.3 it still answers `ok: null`. v3 is refused since Sapling and Sprout since Overwinter.
+- Testnet NU6.3 (4,134,000) and NU7 (4,465,026, ZIP 259) are now known, as in Zebra, so `upgradeAt`, `checkTxUpgrade`
+  and `checkTxAcceptance` answer for every Testnet height from NU6.3 on.
+- `explainSendError` reads more of Zebra's refusals: `transaction version N not supported by the network upgrade X`
+  (`outdated_app` for a retired format such as v4; the new code `node_behind` when the server's node hasn't reached the
+  upgrade that accepts that version), `transaction has wrong consensus branch id for block network upgrade`
+  (`outdated_app`), Zebra's `invalid consensus branch id` parse error (`node_behind` when the transaction names a known
+  upgrade, else `unknown`), the maximum-expiry error (the new code `bad_transaction`), and the expiry refusals (the
+  new code `expired`). Code that switches over every `SendErrorExplanation` code needs cases for `node_behind`,
+  `expired` and `bad_transaction`.
+- 27 tests in `test/acceptance.test.ts`, two of them on real Mainnet transactions (a v7 transaction signed for NU8 and a
+  v5 transaction signed for NU7, `test/fixtures/mainnet_tx.json`).
+
 **Payment links (ZIP 321).**
 
 - New `parsePaymentRequest(uri)`: reads a `zcash:` payment link and returns each payment (index, address, amount in

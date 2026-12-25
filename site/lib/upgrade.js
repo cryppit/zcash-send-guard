@@ -6,6 +6,11 @@
 // "incorrect consensus branch id" (an old Zkool build after NU7) or "transaction did not pass consensus validation:
 // transaction uses an incorrect consensus branch id" (an SDK that predates NU8). Nothing is sent, so the funds are safe,
 // but users can't tell that from the raw text.
+//
+// The same holds for the transaction format: NU7 and NU8 accept only versions 5, 6 and 7 (v7 from NU8), so an app that
+// still builds v4 has failed every send since NU7, and for expiry: a transaction can't be mined after its expiry height.
+// The version and expiry rules are protocol spec § 7.1.2 as amended by ZIP 229, ZIP 2003 (NU7) and ZIP 248 (NU8), and
+// Zebra's verify_v{4,5,6,7}_transaction_network_upgrade and non_coinbase_expiry_height (Zebra 8277a9f).
 import { ACTIVATION } from "./guard.js";
 /** Consensus branch IDs and the upgrade each names (zcash_protocol 0.12.0 BranchId). */
 export const BRANCH_IDS = new Map([
@@ -15,7 +20,8 @@ export const BRANCH_IDS = new Map([
 ]);
 /**
  * Upgrade activation heights this module knows, newest first. Mainnet NU6.3, NU7 and NU8 are the heights real blocks
- * switch branch ID at; Testnet NU7's height is not pinned, so between NU6.3 and NU8 on Testnet the upgrade is unknown.
+ * switch branch ID at; Testnet's are Zebra's (zebra-chain parameters/constants.rs: NU6.3 4,134,000, NU7 4,465,026
+ * from ZIP 259, NU8 4,726,000).
  */
 const EPOCHS = {
     main: [
@@ -23,7 +29,11 @@ const EPOCHS = {
         { height: 3_543_405, name: "NU7", branchId: 0x7719_0ad9 },
         { height: ACTIVATION.nu6_3.main, name: "NU6.3", branchId: 0x37a5_165b },
     ],
-    test: [{ height: ACTIVATION.nu8.test, name: "NU8", branchId: 0x42e1_3092 }],
+    test: [
+        { height: ACTIVATION.nu8.test, name: "NU8", branchId: 0x42e1_3092 },
+        { height: 4_465_026, name: "NU7", branchId: 0x7719_0ad9 },
+        { height: ACTIVATION.nu6_3.test, name: "NU6.3", branchId: 0x37a5_165b },
+    ],
 };
 /** The upgrade in effect for a block at `height`, or null when this module can't say. */
 export function upgradeAt(network, height) {
@@ -36,29 +46,79 @@ export function upgradeAt(network, height) {
 }
 const fmt = (n) => n.toLocaleString("en-US");
 const nameOf = (id) => BRANCH_IDS.get(id) ?? `unknown branch ID 0x${id.toString(16).padStart(8, "0")}`;
-/** The consensus branch ID a raw transaction (hex) was built for; null for v4 and older, which don't carry one. */
-function txBranchId(txHex) {
+const NU7_MAIN = 3_543_405;
+/** Transaction versions each upgrade accepts, and the version group ID each version must carry. */
+const VERSIONS = { "NU6.3": [4, 5, 6], NU7: [5, 6], NU8: [5, 6, 7] };
+const VERSION_GROUP_IDS = { 3: 0x03c4_8270, 4: 0x892f_2085, 5: 0x26a7_270a, 6: 0xd884_b698, 7: 0x8787_a320 };
+const MAX_EXPIRY_HEIGHT = 499_999_999;
+/** Fewer bytes than this can't be a whole signed transaction: the header, plus at least one input (a transparent input
+ *  alone is 41 bytes or more; ZIP 225/229/248 each require an input or a spend). Only the header is read beyond this. */
+const MIN_TX_BYTES = 64;
+const hex8 = (n) => `0x${(n >>> 0).toString(16).padStart(8, "0")}`;
+/**
+ * The header fields of a raw transaction (hex). v5 and v6: header, version group ID, branch ID, lock time, expiry
+ * height (ZIP 225, ZIP 229). v7: header, version group ID, branch ID, expiry height (ZIP 248). v4 and older carry no
+ * branch ID, and v4's expiry height comes after its inputs and outputs, so neither is read for them; nor is the expiry
+ * height of a later version this module doesn't know.
+ */
+function readHeader(txHex) {
     if (!/^(?:[0-9a-fA-F]{2})*$/.test(txHex))
         throw new Error("transaction is not hex");
     const b = Uint8Array.from((txHex.match(/../g) ?? []).map((h) => parseInt(h, 16)));
+    const u32 = (o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
     if (b.length < 4)
         throw new Error("transaction is too short to have a header");
-    const header = (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
+    const header = u32(0);
+    const overwintered = header >>> 31 === 1;
     const version = header & 0x7fff_ffff;
-    if (version < 5)
-        return null;
+    // Sprout transactions are v1 or v2 without the fOverwintered flag; every later one sets it, with versions 3 to 7.
+    if (overwintered ? version < 3 || version > 7 : version < 1 || version > 2) {
+        throw new Error(`not a Zcash transaction: its header (${hex8(header)}) is no transaction format (is it a txid or an address?)`);
+    }
+    if (!overwintered || version < 5)
+        return { overwintered, version, versionGroupId: overwintered && b.length >= 8 ? u32(4) : null, branchId: null, expiryHeight: null };
     if (b.length < 12)
         throw new Error("transaction is too short to have a consensus branch ID");
-    return (b[8] | (b[9] << 8) | (b[10] << 16) | (b[11] << 24)) >>> 0;
+    // A header cut short after the branch ID still names its upgrade; the expiry height is then unknown (null).
+    const expiryAt = version === 7 ? 12 : 16;
+    const expiryHeight = version <= 7 && b.length >= expiryAt + 4 ? u32(expiryAt) : null;
+    return { overwintered, version, versionGroupId: u32(4), branchId: u32(8), expiryHeight };
 }
 const NEEDS_UPDATE = "This app needs an update before it can send. Your ZEC is safe: the network refused the transaction, so nothing was sent.";
+const SAFE = "Your ZEC is safe: the network refused the transaction, so nothing was sent.";
+const OLD_V4 = `This app builds transactions in the old v4 format, which the network has refused since NU7 (block ${fmt(NU7_MAIN)}). It needs an update before it can send. ${SAFE}`;
+/** Why `version` is not accepted under `upgrade` (a known epoch), or null when it is. readHeader has already refused
+ *  anything that is not Sprout (v1, v2) or v3 to v7. */
+function formatProblem(version, overwintered, upgrade, network) {
+    const accepted = VERSIONS[upgrade.name];
+    if (overwintered && accepted.includes(version))
+        return null;
+    const update = `It needs an update before it can send. ${SAFE}`;
+    if (!overwintered)
+        return `This app builds transactions in the old Sprout format (v${version}), which the network has refused since Overwinter (2018). ${update}`;
+    if (version === 3)
+        return `This app builds transactions in the old v3 format, which the network has refused since Sapling (2018). ${update}`;
+    if (version < accepted[0]) {
+        return network === "main" ? OLD_V4 : `This app builds transactions in the old v4 format, which the network has refused since NU7. ${update}`;
+    }
+    const from = EPOCHS[network].slice().reverse().find((e) => VERSIONS[e.name]?.includes(version));
+    return from
+        ? `The transaction is in the v${version} format, which the network accepts only from ${from.name} (block ${fmt(from.height)}). Until then it is on ${upgrade.name} and will refuse it.`
+        : `The transaction is in the v${version} format, which no upgrade this module knows accepts.`;
+}
 /**
  * Before sending: is `txHex` built for the upgrade in effect at the next block (`height`)? Catches an outdated app
  * before the node refuses the transaction, including a node or light-wallet server that drops it without an error.
  */
 export function checkTxUpgrade(txHex, ctx) {
-    const id = txBranchId(txHex);
+    const h = readHeader(txHex);
+    const id = h.branchId;
     const current = upgradeAt(ctx.network, ctx.height);
+    if (id === null && current) {
+        const bad = formatProblem(h.version, h.overwintered, current, ctx.network);
+        if (bad)
+            return { ok: false, txUpgrade: null, networkUpgrade: current.name, message: bad };
+    }
     if (id === null)
         return { ok: null, txUpgrade: null, networkUpgrade: current?.name ?? null, message: "This transaction format (v4 or older) does not carry a consensus branch ID, so it can't be checked here." };
     const txUpgrade = nameOf(id);
@@ -66,22 +126,110 @@ export function checkTxUpgrade(txHex, ctx) {
         return { ok: null, txUpgrade, networkUpgrade: null, message: `Can't tell which upgrade is in effect at block ${fmt(ctx.height)} on ${ctx.network === "main" ? "Mainnet" : "Testnet"}.` };
     if (id === current.branchId)
         return { ok: true, txUpgrade, networkUpgrade: current.name, message: null };
+    if (!BRANCH_IDS.has(id))
+        return { ok: false, txUpgrade, networkUpgrade: current.name, message: `The transaction names consensus branch ID ${hex8(id)}, which no network upgrade uses, so the network will refuse it. ${SAFE}` };
     const later = EPOCHS[ctx.network].find((e) => e.branchId === id && e.height > ctx.height);
     if (later)
         return { ok: false, txUpgrade, networkUpgrade: current.name, message: `The transaction is built for ${later.name}, which activates at block ${fmt(later.height)}. Until then the network is on ${current.name} and will refuse it.` };
     return { ok: false, txUpgrade, networkUpgrade: current.name, message: `${NEEDS_UPDATE} It built the transaction for ${txUpgrade}, but the network has been on ${current.name} since block ${fmt(current.height)}.` };
 }
+const UNCHECKED = [
+    "signatures and proofs",
+    "that the coins it spends exist and are unspent",
+    "the fee (ZIP 317) and the rest of the transaction body",
+];
+/**
+ * Will the network accept this signed transaction in the block at `height` (the next block, tip + 1)? Checks what the
+ * header decides: the transaction version the upgrade in effect accepts, the version group ID, the consensus branch ID
+ * and the expiry height. A wallet whose send went from "Sent" to "Failed", or a signer (hardware or air-gapped) that
+ * built the transaction, can paste it here; nothing is broadcast.
+ */
+export function checkTxAcceptance(txHex, ctx) {
+    const h = readHeader(txHex);
+    const bytes = txHex.length / 2;
+    if (bytes < MIN_TX_BYTES)
+        throw new Error(`transaction is too short to be a whole transaction: ${bytes} bytes, when any signed transaction has an input of over 40 bytes on its own`);
+    const current = upgradeAt(ctx.network, ctx.height);
+    const txUpgrade = h.branchId === null ? null : nameOf(h.branchId);
+    const base = { version: h.version, txUpgrade, networkUpgrade: current?.name ?? null, expiryHeight: h.expiryHeight, unchecked: UNCHECKED };
+    if (!current) {
+        return { ...base, ok: null, problems: [], message: `Can't tell which upgrade is in effect at block ${fmt(ctx.height)} on ${ctx.network === "main" ? "Mainnet" : "Testnet"}.` };
+    }
+    const problems = [];
+    const format = formatProblem(h.version, h.overwintered, current, ctx.network);
+    if (format)
+        problems.push({ code: "format_not_accepted", message: format });
+    const vgid = VERSION_GROUP_IDS[h.version];
+    if (!format && vgid !== undefined && h.versionGroupId !== vgid) {
+        problems.push({ code: "wrong_version_group", message: `The transaction says v${h.version} but carries version group ID ${hex8(h.versionGroupId ?? 0)}, not ${hex8(vgid)}, so it is not a valid v${h.version} transaction.` });
+    }
+    if (h.branchId !== null) {
+        const u = checkTxUpgrade(txHex, ctx);
+        if (u.ok === false && u.message)
+            problems.push({ code: "wrong_upgrade", message: u.message });
+    }
+    if (h.expiryHeight !== null && h.expiryHeight > MAX_EXPIRY_HEIGHT) {
+        problems.push({ code: "expiry_too_high", message: `Its expiry height ${fmt(h.expiryHeight)} is above the maximum, ${fmt(MAX_EXPIRY_HEIGHT)}, so no block can include it.` });
+    }
+    else if (h.expiryHeight && ctx.height > h.expiryHeight) {
+        problems.push({ code: "expired", message: `The transaction expired at block ${fmt(h.expiryHeight)}, so it can never be mined. Your ZEC was not sent; the wallet has to build and sign it again.` });
+    }
+    if (problems.length)
+        return { ...base, ok: false, problems, message: problems[0].message };
+    if (h.branchId === null) {
+        return { ...base, ok: null, problems, message: "This transaction format (v4 or older) does not carry a consensus branch ID, so it can't be checked here." };
+    }
+    return { ...base, ok: true, problems, message: null };
+}
+/** The upgrade that first accepted each transaction version. */
+const VERSION_FROM = { 3: "Overwinter", 4: "Sapling", 5: "NU5", 6: "NU6.3", 7: "NU8" };
+const UPGRADE_ORDER = ["Overwinter", "Sapling", "Blossom", "Heartwood", "Canopy", "NU5", "NU6", "NU6.1", "NU6.2", "NU6.3", "NU7", "NU8"];
+/** Zebra prints NetworkUpgrade with Debug: Nu6_3 -> NU6.3. */
+const zebraUpgrade = (s) => s.replace(/^Nu/, "NU").replace(/_/g, ".");
 /**
  * Turns a node's or light-wallet server's error for a failed send into a plain message. Give the transaction and the
- * height too, and it says which upgrade the app is behind.
+ * height too, and it says which upgrade the app is behind. The texts matched are Zebra's own (zebra-consensus error.rs,
+ * zebrad's mempool), as nodes and light-wallet servers pass them on.
  */
 export function explainSendError(input) {
-    if (!/incorrect consensus branch id/i.test(input.error))
+    const unsupported = /transaction version (\d+) not supported by the network upgrade (\w+)/i.exec(input.error);
+    if (unsupported) {
+        const version = Number(unsupported[1]);
+        const upgrade = zebraUpgrade(unsupported[2]);
+        const from = VERSION_FROM[version];
+        if (from && UPGRADE_ORDER.indexOf(upgrade) !== -1 && UPGRADE_ORDER.indexOf(upgrade) < UPGRADE_ORDER.indexOf(from)) {
+            return { code: "node_behind", networkUpgrade: upgrade, message: `The server this app sends through is behind: its node is still on ${upgrade} and refuses v${version} transactions, which the network has accepted since ${from}. ${SAFE} Try another server, or ask its operator to update or finish syncing.` };
+        }
+        const since = version === 4 ? "has refused since NU7" : `no longer accepts (the node is on ${upgrade})`;
+        return { code: "outdated_app", networkUpgrade: upgrade, message: `This app builds transactions in the old v${version} format, which the network ${since}. It needs an update before it can send. ${SAFE}` };
+    }
+    if (/expiry Height\(\d+\) must be less than the maximum/i.test(input.error)) {
+        return { code: "bad_transaction", message: `The app built a transaction with an expiry height above the maximum (${fmt(MAX_EXPIRY_HEIGHT)}), so no node will accept it. ${SAFE} Report it to the app's developers.` };
+    }
+    if (/invalid consensus branch id/i.test(input.error)) {
+        // Zebra's parse error for a branch ID it doesn't know. With a transaction built for an upgrade we know, the node is
+        // the one that's out of date; without one, this module doesn't guess.
+        let id = null;
+        try {
+            id = input.txHex ? readHeader(input.txHex).branchId : null;
+        }
+        catch { /* not a transaction: no guess */ }
+        const up = id === null ? undefined : BRANCH_IDS.get(id);
+        if (up) {
+            return { code: "node_behind", appUpgrade: up, message: `The server's node doesn't know ${up}, the upgrade this transaction was built for: its software is older than ${up}. ${SAFE} Try another server, or ask its operator to update.` };
+        }
+        return { code: "unknown", message: null };
+    }
+    if (/must not be mined at a block .* greater than its expiry|reached transaction expiry height/i.test(input.error)) {
+        return { code: "expired", message: "The transaction expired before it was mined, so it can never be mined now. Your ZEC was not sent. The wallet may show it as pending until it notices; then send again." };
+    }
+    if (!/(?:incorrect|wrong) consensus branch id/i.test(input.error))
         return { code: "unknown", message: null };
     if (input.txHex && input.network && input.height !== undefined) {
         const c = checkTxUpgrade(input.txHex, { network: input.network, height: input.height });
         if (c.ok === false && c.txUpgrade && c.networkUpgrade) {
-            return { code: "outdated_app", message: c.message, appUpgrade: c.txUpgrade, networkUpgrade: c.networkUpgrade };
+            const known = [...BRANCH_IDS.values()].includes(c.txUpgrade);
+            return { code: known ? "outdated_app" : "bad_transaction", message: c.message, appUpgrade: c.txUpgrade, networkUpgrade: c.networkUpgrade };
         }
     }
     return { code: "outdated_app", message: NEEDS_UPDATE };

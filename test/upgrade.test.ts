@@ -28,7 +28,10 @@ test("upgradeAt: Mainnet NU6.3, NU7 and NU8 by height; unknown below NU6.3", () 
   assert.equal(upgradeAt("main", 3_543_404)?.name, "NU6.3");
   assert.equal(upgradeAt("main", 3_428_142), null);
   assert.equal(upgradeAt("test", ACTIVATION.nu8.test)?.name, "NU8");
-  assert.equal(upgradeAt("test", ACTIVATION.nu8.test - 1), null, "Testnet NU7's height is not pinned here");
+  assert.equal(upgradeAt("test", ACTIVATION.nu8.test - 1)?.name, "NU7");
+  assert.equal(upgradeAt("test", 4_465_026)?.name, "NU7");
+  assert.equal(upgradeAt("test", 4_465_025)?.name, "NU6.3");
+  assert.equal(upgradeAt("test", ACTIVATION.nu6_3.test - 1), null);
 });
 
 for (const [name, raw] of [["Zkool's error", ZKOOL], ["Zebra's error, as Zonp showed it", ZONP]] as const) {
@@ -72,8 +75,8 @@ test("checkTxUpgrade: before sending, the transaction's upgrade must be the netw
   assert.match(ahead.message!, /built for NU8, which activates at block 3,685,000/);
 });
 
-test("checkTxUpgrade can't tell from a v4 transaction or an unknown height, and says so", () => {
-  const v4 = checkTxUpgrade(v4Tx, { network: "main", height: NU8 });
+test("checkTxUpgrade can't tell from a v4 transaction under NU6.3 or an unknown height, and says so", () => {
+  const v4 = checkTxUpgrade(v4Tx, { network: "main", height: 3_543_404 });
   assert.equal(v4.ok, null);
   assert.match(v4.message!, /does not carry a consensus branch ID/);
   const unknownHeight = checkTxUpgrade(v5Tx(0x37a5165b), { network: "main", height: 3_000_000 });

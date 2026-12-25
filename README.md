@@ -237,9 +237,44 @@ developers search for the second. (Suggested by Dpeluola, who logs what Zcash us
 
 `checkTxUpgrade` is for the case with no error at all: a send that stays on "Sending..." because the server dropped a
 transaction built for an old upgrade. Checking before sending turns that into a clear message. It reads only the
-transaction's first 12 bytes; v4 and older transactions don't carry a branch ID, so it answers `ok: null` for them.
+transaction's first 12 bytes. v4 and older transactions don't carry a branch ID, but NU7 and NU8 accept only v5, v6
+and v7, so from NU7 on it answers `ok: false` for them (an app that still builds v4 has failed every send since block
+3,543,405); under NU6.3 it answers `ok: null`.
 An error it doesn't recognize gets `code: "unknown"` and `message: null`, so the app can show the raw error rather than a
-guess. The upgrade heights it knows are Mainnet NU6.3, NU7 and NU8, and Testnet NU8.
+guess. The upgrade heights it knows are Mainnet NU6.3, NU7 and NU8, and Testnet NU6.3, NU7 and NU8.
+
+### Will this signed transaction be accepted?
+
+`checkTxAcceptance` checks everything the header decides, for the block a transaction would go into (`height` is the
+tip + 1): the transaction version the upgrade accepts (NU7: v5 and v6; NU8: v5, v6 and v7), the version group ID, the
+consensus branch ID and the expiry height. A wallet whose send went from "Sent" to "Failed", or the app behind a
+hardware or air-gapped signer, can run it on the signed transaction without broadcasting it.
+
+```ts
+import { checkTxAcceptance } from "zcash-send-guard";
+
+checkTxAcceptance(signedTxHex, { network: "main", height: tipHeight + 1 });
+// A v5 transaction signed for NU7, checked after NU8:
+// { ok: false, version: 5, txUpgrade: "NU7", networkUpgrade: "NU8", expiryHeight: 3679921,
+//   problems: [{ code: "wrong_upgrade", message: "This app needs an update ... on NU8 since block 3,685,000." },
+//              { code: "expired", message: "The transaction expired at block 3,679,921, so it can never be mined. ..." }],
+//   message: <the first problem's message>, unchecked: ["signatures and proofs", ...] }
+```
+
+`ok: true` means these checks passed, not that the transaction will be mined: `unchecked` lists what it doesn't look
+at (signatures and proofs, whether the coins it spends exist and are unspent, the fee and the rest of the body). The
+problem codes are `format_not_accepted`, `wrong_version_group`, `wrong_upgrade`, `expired` and `expiry_too_high`.
+It needs the whole transaction (64 bytes or more: a cut-off header is an error, not a pass), and a header that is no
+Zcash format, such as a pasted txid, is an error too.
+
+`explainSendError` also reads Zebra's other refusals for these causes, as nodes and light-wallet servers pass them on:
+`transaction version 4 not supported by the network upgrade Nu8` (`outdated_app`: the app builds the retired v4
+format), `transaction version 7 not supported by the network upgrade Nu7` (`node_behind`: the server's node hasn't
+reached NU8, so another server will take it), `transaction has wrong consensus branch id for block network upgrade`
+(`outdated_app`), `invalid consensus branch id` (`node_behind` when the transaction is given and names an upgrade
+this module knows, since the node is the one that doesn't know it; otherwise `unknown`), `expiry Height(…) must be less
+than the maximum …` (`bad_transaction`), and `transaction must not be mined at a block … greater than its expiry …` or `best chain tip has
+reached transaction expiry height` (`expired`).
 
 ## Re-checking at build time
 
