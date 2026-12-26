@@ -13,7 +13,7 @@ interface Case {
 const { cases } = JSON.parse(readFileSync(new URL("../vectors/rebuild.json", import.meta.url), "utf8")) as { cases: Case[] };
 
 test("every committed rebuild vector matches the implementation", () => {
-  assert.ok(cases.length >= 56);
+  assert.ok(cases.length >= 66);
   for (const c of cases) {
     assert.deepEqual(shouldAskAgain(c.address, c.before, c.after), c.expect, c.name);
   }
@@ -163,9 +163,10 @@ test("change that starts to leave the Sapling or Ironwood funding pool asks agai
   assert.equal(moves.length, 6, "a payment that crosses, one that stays, t1 payments from both pools, part of the change, and a switch of funds");
   for (const c of moves) {
     assert.deepEqual(c.expect, leaves, c.name);
-    assert.deepEqual(shouldAskAgain(c.address, c.after, c.before), recheck, `${c.name}: the reverse reveals less`);
+    const back = c.name.includes("everything spent now crosses") ? paymentShown : recheck;
+    assert.deepEqual(shouldAskAgain(c.address, c.after, c.before), back, `${c.name}: the reverse asks only when the payment crosses`);
   }
-  for (const part of ["change moves back from Ironwood to Sapling", "change going to Ironwood when confirmed", "change moves from a transparent address to Ironwood"]) {
+  for (const part of ["change going to Ironwood when confirmed", "change moves from a transparent address to Ironwood"]) {
     const c = cases.find((x) => x.name.includes(part));
     assert.ok(c, part);
     assert.deepEqual(c.expect, recheck, c.name);
@@ -174,12 +175,13 @@ test("change that starts to leave the Sapling or Ironwood funding pool asks agai
 
 test("changePools on one side only asks again unless that side settles it; on neither side it changes nothing", () => {
   const oneSided = cases.filter((c) => (c.before.build.changePools === undefined) !== (c.after.build.changePools === undefined));
-  assert.equal(oneSided.length, 9, "each side unknown, with and without the leak on the other, from Sapling and transparent funds, and one t1 payment");
+  assert.equal(oneSided.length, 12, "each side unknown, with and without the leak on the other, from Sapling and transparent funds, whether or not the payment crosses, and t1 payments from both");
   for (const c of oneSided) {
     const [was, now] = [c.before.build.changePools, c.after.build.changePools];
     const fromSapling = c.after.context.funds === "sapling";
-    const settled = fromSapling ? was?.includes("ironwood") || now?.includes("sapling") : c.address.startsWith("t1") || was?.length === 0 || now?.includes("ironwood");
-    assert.deepEqual(c.expect, settled ? recheck : fromSapling ? leaves : paymentShown, c.name);
+    const noneLeaves = fromSapling && (was?.includes("ironwood") || now?.includes("sapling"));
+    const settled = fromSapling ? noneLeaves && !c.address.startsWith("u1") : c.address.startsWith("t1") || was?.length === 0 || now?.includes("ironwood");
+    assert.deepEqual(c.expect, settled ? recheck : fromSapling && !noneLeaves ? leaves : paymentShown, c.name);
     const [before, after] = structuredClone([c.before, c.after]);
     delete before.build.changePools;
     delete after.build.changePools;
@@ -191,21 +193,21 @@ test("filling in changePools never replaces another reason", () => {
   const closes = cases.find((c) => c.name.includes("Sapling closes and change moves to Ironwood"));
   assert.ok(closes);
   assert.deepEqual(closes.expect, { askAgain: true, reason: "the total spent is now public" });
-  for (const c of cases.filter((x) => x.expect.askAgain && x.expect.reason !== leaves.reason && x.after.context.funds === "sapling")) {
-    const [before, after] = structuredClone([c.before, c.after]);
-    before.build.changePools = ["sapling"];
-    after.build.changePools = ["ironwood"];
-    assert.deepEqual(shouldAskAgain(c.address, before, after), c.expect, c.name);
+  const byPool = [leaves.reason, paymentShown.reason];
+  for (const c of cases.filter((x) => x.expect.askAgain && !byPool.includes(x.expect.reason) && x.after.context.funds === "sapling")) {
+    for (const [was, now] of [["sapling", "ironwood"], ["ironwood", "sapling"]] as const) {
+      const [before, after] = structuredClone([c.before, c.after]);
+      before.build.changePools = [was];
+      after.build.changePools = [now];
+      assert.deepEqual(shouldAskAgain(c.address, before, after), c.expect, `${c.name}: ${was} to ${now}`);
+    }
   }
 });
 
 test("from transparent funds, losing the last change into the landing pool asks again: the payment amount is now public", () => {
-  const lost = cases.filter((c) => c.name.endsWith("the payment amount is now public, ask again"));
+  const lost = cases.filter((c) => c.name.endsWith("the payment amount is now public, ask again") && c.after.context.funds === "transparent");
   assert.equal(lost.length, 5, "exact inputs, dust in the fee, another shielded pool either way, and only transparent change left");
-  for (const c of lost) {
-    assert.equal(c.after.context.funds, "transparent", c.name);
-    assert.deepEqual(c.expect, paymentShown, c.name);
-  }
+  for (const c of lost) assert.deepEqual(c.expect, paymentShown, c.name);
   for (const part of ["no change when confirmed, some to Ironwood", "no change when confirmed, rebuilt with a higher fee", "t1 from transparent, change to Ironwood is dropped"]) {
     const c = cases.find((x) => x.name.includes(part));
     assert.ok(c, part);
@@ -214,6 +216,29 @@ test("from transparent funds, losing the last change into the landing pool asks 
   const first = cases.find((c) => c.name.includes("from transparent, change moves from Ironwood to a fresh transparent address"));
   assert.ok(first);
   assert.deepEqual(first.expect, { askAgain: true, reason: "change is now public" });
+});
+
+test("from shielded funds in another pool, losing the last change into the landing pool asks again too", () => {
+  const lost = cases.filter((c) => c.name.endsWith("the payment amount is now public, ask again") && c.after.context.funds !== "transparent");
+  assert.equal(lost.length, 5, "change back in Sapling, exact inputs, each side unknown, and Ironwood funds before NU8");
+  for (const c of lost) assert.deepEqual(c.expect, paymentShown, c.name);
+  for (const part of ["the change to Sapling is gone", "part of the change to Ironwood moves back", "the payment stays in its pool", "the payment doesn't cross", "the payment was public already"]) {
+    const c = cases.find((x) => x.name.includes(part));
+    assert.ok(c, part);
+    assert.deepEqual(c.expect, recheck, c.name);
+  }
+});
+
+test("when Sapling funds pay into Ironwood, it asks exactly when change starts or stops going to Ironwood", () => {
+  const c = cases.find((x) => x.name.includes("everything spent now crosses"));
+  assert.ok(c);
+  const sets: Side["build"]["changePools"][] = [[], ["sapling"], ["ironwood"], ["sapling", "ironwood"]];
+  for (const was of sets) for (const now of sets) {
+    const before: Side = { ...c.before, build: { ...c.before.build, changePools: was } };
+    const after: Side = { ...c.after, build: { ...c.after.build, changePools: now } };
+    const [had, has] = [was?.includes("ironwood"), now?.includes("ironwood")];
+    assert.deepEqual(shouldAskAgain(c.address, before, after), had === has ? recheck : has ? leaves : paymentShown, `${was} to ${now}`);
+  }
 });
 
 test("change dropped as dust asks again like any other, and keeping it, however small, doesn't", () => {

@@ -19,8 +19,9 @@
 //   - a recipient-facing output added or removed;
 //   - shielded change that goes to another pool than the Sapling or Ironwood funds came from, where
 //     before it didn't: the pools' value balances then show it (posts #40–#43);
-//   - the payment amount becomes public: transparent funds pay a shielded receiver, and no change goes
-//     to the pool the payment lands in any more, where before some did (posts #44–#48).
+//   - the payment amount becomes public: transparent funds, or shielded funds from another pool, pay a
+//     shielded receiver, and no change goes to the pool the payment lands in any more, where before
+//     some did (posts #44–#51).
 //   A lower or higher fee, extra shielded change outputs, a fresh change address replacing another
 //   transparent one, and reshuffling UTXOs among addresses already spent from reveal nothing more, so
 //   a re-check is enough.
@@ -101,10 +102,11 @@ export function shouldAskAgain(address, before, after) {
     if (known && changeLeaves(after, true) && !changeLeaves(before, false)) {
         return { askAgain: true, reason: "change now leaves the funding pool" };
     }
-    // From transparent funds the total entering the landing pool is public, so only change into that pool hides how much of
-    // it is the payment. It can go elsewhere, or be dropped: the inputs match exactly, or it is dust and goes to the fee.
-    const shielding = after.context.funds === "transparent" && a.verdict === "pay";
-    if (known && shielding && changeJoins(before, a.lands, true) && !changeJoins(after, a.lands, false)) {
+    // When a shielded payment comes from transparent funds or crosses from another pool, the total entering the landing
+    // pool is public, so only change into that pool hides how much of it is the payment. It can go elsewhere, back to the
+    // funding pool included, or be dropped: the inputs match exactly, or it is dust and goes to the fee.
+    const entryPublic = a.crossingAmountPublic || (after.context.funds === "transparent" && a.verdict === "pay");
+    if (known && entryPublic && changeJoins(before, a.lands, true) && !changeJoins(after, a.lands, false)) {
         return { askAgain: true, reason: "the payment amount is now public" };
     }
     // A higher or lower fee, extra shielded change outputs, and reshuffling UTXOs among addresses already
