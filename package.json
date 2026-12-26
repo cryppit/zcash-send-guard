@@ -1,6 +1,6 @@
 {
   "name": "zcash-send-guard",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Can this Zcash address be paid from these funds, and where will the payment land? Recipient payability per ZIPs 316, 320, 326, 2006, 219 and 273, with no dependencies.",
   "keywords": [
     "zcash",

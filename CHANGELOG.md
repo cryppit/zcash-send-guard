@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## 2.6.0 (2026-12-26)
+
+**A payment that crosses pools shows its amount** (contributed by acxxcxx in pull request #5; agreed in t/60330,
+posts 49 to 51).
+
+- `"the payment amount is now public"` now also covers shielded funds that pay into another pool, not only transparent
+  funds: when Sapling funds pay into Ironwood, the amount that crosses is public, and only change into Ironwood hides
+  how much of it is the payment. The condition is the same: some change went to the landing pool before, and none does
+  now (it moves back to the funding pool, or goes away because the inputs match exactly). Payments that stay in their
+  pool and payments to a transparent address keep their results.
+- Three 2.5.0 vectors change from a re-check to asking again, with the same inputs: change that moves back from
+  Ironwood to Sapling, and the two cases with `changePools` on one side only where change may have stopped going to
+  Ironwood. Callers that pinned those results need to update them.
+- Vectors: 10 new rebuild cases (66 in all); the other 53 are unchanged.
+
 
 **Will this signed transaction be accepted?**
 
