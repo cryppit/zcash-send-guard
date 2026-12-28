@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.6.1 (unreleased)
+
+**Sapling address checks are about 98 times faster.** The slowness was reported by jerydam (zcash-linkcheck).
+
+- `saplingReceiverValid` (used for every Sapling receiver a decode checks) took 58.6 ms per receiver and now takes
+  0.60 ms (the 27 Sapling receivers of the ZIP 316 vectors, Node 26 on an M4 Mac mini). The answers are unchanged.
+- How: Jubjub points are kept in extended coordinates (Hisil, Wong, Carter and Dawson, 2008; the formulas are complete
+  on Jubjub), so checking pk_d and the diversifier needs no field inversion at all: "is [r]P the identity?" is X = 0
+  and Y = Z, and the sign of u is never needed because [r](-P) = -[r]P. [r]P uses a width-5 signed window over the
+  fixed r with dedicated doublings, and the square root in decoding is one fixed-window exponentiation plus a
+  table-driven Tonelli-Shanks loop.
+- `jubjubDecode` and `saplingDiversifyHash` return the same points as before (sign included), only faster.
+- Tests: the 2.6.0 code is kept in `test/jubjub-reference.ts`, and the new code must agree with it on keys built from
+  prime-order points and their negations, keys with each small-order part added, the 8 small-order points, the
+  non-canonical u = 0 encodings, 150 random diversifiers, 300 random encodings and 25 random addresses (seeded, so a
+  failure replays). Six deliberate mistakes in the new code (dropping Y = Z from the identity test, not negating a
+  negative window digit, dropping the u = 0 sign check, skipping T before an addition, dropping the diversifier's [8]
+  check, missing a non-square) each fail a test.
+
 ## 2.6.0 (2026-12-26)
 
 **A payment that crosses pools shows its amount** (contributed by acxxcxx in pull request #5; agreed in t/60330,
