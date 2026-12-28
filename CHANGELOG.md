@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.1 (unreleased)
+## 2.6.1 (2026-12-28)
 
 **Sapling address checks are about 98 times faster.** The slowness was reported by jerydam (zcash-linkcheck).
 
