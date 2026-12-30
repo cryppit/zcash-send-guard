@@ -3,7 +3,7 @@
   "source": "https://github.com/cryppit/zcash-send-guard",
   "cases": [
     {
-      "name": "P2PKH + Sapling UA from Ironwood, rebuilt across NU8: pay (Sapling) becomes cannot_pay_from_these_funds",
+      "name": "P2PKH + Sapling UA from Ironwood, rebuilt across NU8: pay (Sapling) becomes pay_public (its transparent receiver)",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "before": {
         "context": {

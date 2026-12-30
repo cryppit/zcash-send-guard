@@ -23,7 +23,7 @@ flowchart LR
     C -->|"without Send Guard"| D["ZIP 219 forbids funding Sapling<br/>from outside Sapling"]
     D --> E["Transaction fails at build time<br/>SaplingPoolDeposit: a confusing error,<br/>after the user pressed send"]
     C -->|"with Send Guard"| F["checkRecipient(address, context)<br/>before the user presses send"]
-    F --> G["cannot_pay_from_these_funds<br/>plus a plain message: pay from Sapling funds,<br/>or ask the recipient for a new address"]
+    F --> G["pay_public to the transparent receiver<br/>(ZIP 316 skips the Sapling receiver),<br/>with a plain message to confirm first"]
 ```
 
 The same happens to a `zs1` address paid from Ironwood or transparent funds, to a TEX address paid from shielded funds
@@ -59,10 +59,12 @@ flowchart TD
     F -->|"TEX from shielded funds"| TWO["pay_two_steps"]
 ```
 
-Simplified: a bare transparent, Sapling, TEX or Sprout address goes through the same steps with its one receiver. A Sapling receiver that
-can't be funded is not skipped for the transparent one (ZIP 316). Whether a wallet may do that with the user's consent
-is an open question for ZIP 316's owners ([zcash/zips#1610](https://github.com/zcash/zips/issues/1610)); the library
-offers it as an option, `sender.allowPublicFallback`, off by default.
+Simplified: a bare transparent, Sapling, TEX or Sprout address goes through the same steps with its one receiver. A
+receiver that another rule forbids for this payment is skipped, and the next one is tried: after NU8 a Sapling receiver
+that can't be paid from these funds (ZIP 219) gives way to the address's transparent receiver, as
+[ZIP 316](https://zips.z.cash/zip-0316) requires since December 2026. Without a transparent receiver the answer is
+`cannot_pay_from_these_funds`. Before 3.0.0 the library refused here unless `sender.allowPublicFallback` was set; that
+option now has no effect.
 
 These rules live in seven ZIPs (211, 219, 273, 316, 320, 326, 2006). `zcash-send-guard` puts them in one function,
 with no dependencies, no network calls and no keys.
@@ -76,9 +78,10 @@ checkRecipient("u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7
   funds: "ironwood",
 });
 // {
-//   verdict: "cannot_pay_from_these_funds", receiver: "sapling", rule: "ZIP 219, ZIP 316",
-//   message: "Since NU8, this address's Sapling receiver can only be paid from Sapling funds. It also has a
-//             transparent receiver, but ZIP 316 doesn't let a wallet skip the Sapling receiver to pay that one. ..."
+//   verdict: "pay_public", lands: "transparent", receiver: "p2pkh", public: true, memo: false, fallback: true,
+//   rule: "ZIP 219, ZIP 316",
+//   message: "Since NU8 this address's Sapling receiver can't be paid from shielded (Ironwood) funds, so the
+//             payment goes to its transparent receiver and will be public. Confirm before sending."
 // }
 ```
 
@@ -142,8 +145,8 @@ interface SendContext {
     tex?: boolean;                 // implements ZIP 320
     revision2?: boolean;           // reads zu/tu addresses
     pq?: boolean;                  // can write post-quantum outputs (ZIP 273)
-    allowPublicFallback?: boolean; // library option, not in the draft ZIP: pay the transparent receiver, with
-                                   // the user's consent, when a Sapling receiver can't be funded; default false
+    allowPublicFallback?: boolean; // deprecated, no effect since 3.0.0: ZIP 316 now pays the transparent
+                                   // receiver when a Sapling receiver can't be funded after NU8
   };
   freezeHeights?: {       // from freeze announcements you follow (draft ZIP "Emergency Freeze of Shielded Pools");
     sapling?: number;     // a pool is frozen from its height on; omitted = nothing frozen, as on every network today
@@ -201,8 +204,7 @@ checkRecipient(minerAddress, { network: "main", height, funds: "coinbase" });
 
 For a unified address with Sapling and transparent receivers after NU8, it pays the transparent receiver, as Zebra 8
 does. A transparent block reward is public, matures after 100 blocks, and must be shielded before it can be spent.
-The draft ZIP doesn't cover coinbase, and whether a coinbase may skip the Sapling receiver is part of the open
-ZIP 316 question ([zcash/zips#1610](https://github.com/zcash/zips/issues/1610)). Example: a pool configures the miner
+The draft ZIP doesn't cover coinbase; skipping the Sapling receiver follows ZIP 316, as for any other payment. Example: a pool configures the miner
 address `u1…` with a Sapling and a P2PKH receiver. Before NU8 its block rewards could go to Sapling; from block
 3,685,000 they go to the P2PKH receiver, in public, and the pool sweeps them into Ironwood after 100 blocks, since it
 can no longer shield them into Sapling.
@@ -362,10 +364,10 @@ Without `--funds`, it prints the verdict for each funding pool.
 ## The ZIP
 
 [`zip/draft-anirudh-recipient-payability.md`](zip/draft-anirudh-recipient-payability.md) is a draft ZIP that specifies
-the procedure and the verdicts. For the case ZIP 316 and ZIP 219 don't cover, an address whose most preferred
-receiver can't be funded, it returns `cannot_pay_from_these_funds`; whether a wallet may pay the transparent receiver
-instead is a question for ZIP 316's owners in [zcash/zips#1610](https://github.com/zcash/zips/issues/1610). How a
-wallet asks for the user's consent is left to ZIP 315. It also applies the wallet rules of the draft ZIP for an
+the procedure and the verdicts. For an address whose Sapling receiver can't be funded after NU8, it pays the
+transparent receiver (`pay_public`, `fallback: true`), as ZIP 316 now says (we asked in
+[zcash/zips#1610](https://github.com/zcash/zips/issues/1610)); with no transparent receiver it returns
+`cannot_pay_from_these_funds`. How a wallet asks for the user's consent is left to ZIP 315. It also applies the wallet rules of the draft ZIP for an
 emergency freeze of shielded pools: no frozen pool as a destination, and frozen funds shown as frozen; and those of the
 draft ZIP closing pools to note creation: no closed pool as a destination. The payability draft hasn't been submitted, and it has no ZIP number; the
 ZIP Editors assign numbers.
@@ -382,12 +384,14 @@ activation heights, from every funding pool. Any implementation in any language 
 Ironwood or both from every funding pool, one block before, at and after the freeze height, and the Orchard pool's
 freeze before NU6.3. 108 cases set `closedHeights` the same way (5 of them with a freeze as well), including the Orchard
 pool's closure before NU6.3 and after it.
-129 cases carry `"scope": "library"`: the 125 coinbase cases and the 4 that use `allowPublicFallback`. They test this
-library's own answers and are not conformance cases for the draft ZIP; the other 378 are. Each coinbase case that pays a
-fallback receiver carries a `note` naming every reason a receiver was skipped: a frozen pool, a closed pool, or the
-Sapling receiver that can't be paid after NU8, which points to the open ZIP 316 question.
+129 cases carry `"scope": "library"`: the 125 coinbase cases and the 4 that pass the deprecated `allowPublicFallback`
+(they now give the same answers as without it). They test this library's own answers and are not conformance cases for
+the draft ZIP; the other 378 are. Each coinbase case that pays a fallback receiver carries a `note` naming every reason a
+receiver was skipped: a frozen pool, a closed pool, or the Sapling receiver that can't be paid after NU8 (ZIP 219, ZIP
+316). In 3.0.0, 24 conformance cases changed from `cannot_pay_from_these_funds` to `pay_public` at the transparent
+receiver.
 
-Next to `expect`, `spentTotalPublic` (22 cases) and `crossingAmountPublic` (43 cases) say what becomes public beyond the
+Next to `expect`, `spentTotalPublic` (24 cases) and `crossingAmountPublic` (43 cases) say what becomes public beyond the
 verdict: the total spent from a pool closed to note creation, and the amount crossing between pools when a shielded
 payment lands in another pool than its funds. Each is present only where it is true; 3 cases carry both.
 

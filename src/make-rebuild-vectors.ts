@@ -44,7 +44,7 @@ interface RebuildCase { name: string; address: string; before: Side; after: Side
 // Each case changes exactly one thing across the rebuild, so expect.reason is unambiguous.
 const specs: RebuildCase[] = [
   {
-    name: "P2PKH + Sapling UA from Ironwood, rebuilt across NU8: pay (Sapling) becomes cannot_pay_from_these_funds",
+    name: "P2PKH + Sapling UA from Ironwood, rebuilt across NU8: pay (Sapling) becomes pay_public (its transparent receiver)",
     address: UA_PS,
     before: { context: { network: "main", height: NU8 - 1, funds: "ironwood" }, build: build() },
     after: { context: { network: "main", height: NU8, funds: "ironwood" }, build: build() },

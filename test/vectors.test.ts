@@ -41,24 +41,25 @@ test("the flags next to expect follow from the context and the landing pool, and
     if (crosses) crossing++;
     if (spent && crosses) both++;
   }
-  assert.deepEqual([total, crossing, both], [22, 43, 3]);
+  // 24 since 3.0.0: two P2PKH + Sapling UA cases paid from a closed pool now pay the transparent receiver (ZIP 316).
+  assert.deepEqual([total, crossing, both], [24, 43, 3]);
 });
 
-test("cases outside the draft ZIP (the public fallback option, coinbase) are labelled scope: library", () => {
+test("cases outside the draft ZIP (the deprecated public fallback option, coinbase) are labelled scope: library", () => {
   const raw = JSON.parse(readFileSync(new URL("../vectors/payability.json", import.meta.url), "utf8")).cases as (Case & { scope?: string; note?: string })[];
   const outside = (c: Case) => c.context.funds === "coinbase" || (c.context.sender !== undefined && "allowPublicFallback" in c.context.sender);
   for (const c of raw) assert.equal(c.scope, outside(c) ? "library" : undefined, c.name);
   assert.equal(raw.filter((c) => c.scope === "library").length, 129);
-  // A coinbase that skips a Sapling receiver for a transparent one is the open ZIP 316 question.
+  // A coinbase that skips a Sapling receiver for a transparent one follows ZIP 316, and the note links it.
   const coinbaseFallback = raw.filter((c) => c.context.funds === "coinbase" && c.expect.fallback === true && c.context.freezeHeights === undefined && c.context.closedHeights === undefined);
   assert.equal(coinbaseFallback.length, 8);
-  for (const c of coinbaseFallback) assert.match(c.note ?? "", /zcash\/zips/, c.name);
+  for (const c of coinbaseFallback) assert.match(c.note ?? "", /ZIP 316 now requires \(https:\/\/zips\.z\.cash\/zip-0316\)/, c.name);
   // Every coinbase fallback's note names each reason in the verdict's rule, and no other.
   for (const c of raw.filter((x) => x.context.funds === "coinbase" && x.expect.fallback === true)) {
     const rule = checkRecipient(c.address, c.context).rule;
     assert.equal(/frozen pools/.test(c.note ?? ""), rule.includes("Emergency Freeze"), c.name);
     assert.equal(/closed pools/.test(c.note ?? ""), rule.includes("Note Creation"), c.name);
-    assert.equal(/zcash\/zips/.test(c.note ?? ""), rule.includes("ZIP 219"), c.name);
+    assert.equal(/zip-0316/.test(c.note ?? ""), rule.includes("ZIP 219"), c.name);
   }
 });
 
@@ -74,7 +75,7 @@ test("vectors cover H - 1, H and H + 1 around NU6.3 and NU8 for every Sapling-be
     }
   }
   for (const at of ["before NU8", "at NU8", "at NU8 + 1"]) {
-    assert.ok(names.includes(`P2PKH + Sapling UA, sender opting into the proposed public fallback; ${at}; from ironwood`), at);
+    assert.ok(names.includes(`P2PKH + Sapling UA, sender passing the deprecated allowPublicFallback option (no effect since 3.0.0); ${at}; from ironwood`), at);
   }
 });
 

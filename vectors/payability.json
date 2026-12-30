@@ -1,5 +1,5 @@
 {
-  "description": "Recipient payability vectors (draft ZIP Recipient Payability). context.height is the height of the block the payment is mined in; every case whose address has an expiry height states context.expiryDelta (nExpiryHeight = height + expiryDelta; coinbase uses its own height); with no context.height or no context.time, an address with an expiry height or time gets cannot_verify_expiry; context.freezeHeights, when present, gives freeze heights per pool (draft ZIP Emergency Freeze of Shielded Pools; no height is set on any network, so these cases use a made-up one): a pool is frozen at every height at or above its freeze height, funds in a frozen pool pay nothing, and a receiver whose landing pool is frozen is skipped (expect.fallback true when another receiver is paid, verdict pool_frozen when none is left); context.closedHeights, when present, gives heights from which pools are closed to note creation (draft ZIP Closing the Sapling and Orchard Pools to Note Creation; also made-up heights): funds in a closed pool can still pay, a receiver whose landing pool is closed is skipped (verdict pool_closed when none is left), and a freeze of a pool wins over its closure; expect.recheckAt is the next height at which the verdict could change, or null; sender capabilities tex, revision2 and pq default to true. Next to expect, spentTotalPublic is true when the funds are in a closed pool, so the total spent from it is public, and crossingAmountPublic is true when a shielded payment lands in another pool than its funds, so the amount crossing between the pools is public; an absent flag means false. Cases with scope \"library\" are not conformance cases for the draft ZIP: coinbase as a funding source, and the library's allowPublicFallback option (default false), which pays a transparent receiver when a Sapling receiver can't be funded after NU8. The draft ZIP returns cannot_pay_from_these_funds there; the question is open for ZIP 316 at https://github.com/zcash/zips/issues/1610.",
+  "description": "Recipient payability vectors (draft ZIP Recipient Payability). context.height is the height of the block the payment is mined in; every case whose address has an expiry height states context.expiryDelta (nExpiryHeight = height + expiryDelta; coinbase uses its own height); with no context.height or no context.time, an address with an expiry height or time gets cannot_verify_expiry; context.freezeHeights, when present, gives freeze heights per pool (draft ZIP Emergency Freeze of Shielded Pools; no height is set on any network, so these cases use a made-up one): a pool is frozen at every height at or above its freeze height, funds in a frozen pool pay nothing, and a receiver whose landing pool is frozen is skipped (expect.fallback true when another receiver is paid, verdict pool_frozen when none is left); context.closedHeights, when present, gives heights from which pools are closed to note creation (draft ZIP Closing the Sapling and Orchard Pools to Note Creation; also made-up heights): funds in a closed pool can still pay, a receiver whose landing pool is closed is skipped (verdict pool_closed when none is left), and a freeze of a pool wins over its closure; expect.recheckAt is the next height at which the verdict could change, or null; sender capabilities tex, revision2 and pq default to true. Next to expect, spentTotalPublic is true when the funds are in a closed pool, so the total spent from it is public, and crossingAmountPublic is true when a shielded payment lands in another pool than its funds, so the amount crossing between the pools is public; an absent flag means false. After NU8, a Unified Address whose Sapling receiver can't be paid from these funds (ZIP 219) is paid at its transparent receiver if it has one (pay_public, expect.fallback true), as ZIP 316 now requires (https://zips.z.cash/zip-0316). Cases with scope \"library\" are not conformance cases for the draft ZIP: coinbase as a funding source, and the library's deprecated allowPublicFallback option, which has had no effect since 3.0.0.",
   "source": "https://github.com/cryppit/zcash-send-guard",
   "cases": [
     {
@@ -11,11 +11,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -45,18 +45,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); after NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
         "network": "main",
@@ -203,11 +203,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -237,18 +237,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); at NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
         "network": "main",
@@ -273,11 +273,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -307,18 +307,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); at NU8 + 1; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
         "network": "main",
@@ -952,11 +952,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2sh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -986,18 +986,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2sh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "R0 UA, P2SH + Sapling; after NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1j8jgd2veckfxv4lx5snl65cck7afde2hv0hd6hhzdqg65kxyxl7w4jgmjzdcattpmq5p5nm74822kw8hmj8j425f4ljhxu7lxnype5nhfzc6kx3v0qlrv24x2hrtrmlvqspvwq3rqes",
       "context": {
         "network": "main",
@@ -1144,11 +1144,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2sh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -1178,18 +1178,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2sh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "R0 UA, P2SH + Sapling; at NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1j8jgd2veckfxv4lx5snl65cck7afde2hv0hd6hhzdqg65kxyxl7w4jgmjzdcattpmq5p5nm74822kw8hmj8j425f4ljhxu7lxnype5nhfzc6kx3v0qlrv24x2hrtrmlvqspvwq3rqes",
       "context": {
         "network": "main",
@@ -1214,11 +1214,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2sh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -1248,18 +1248,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2sh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "R0 UA, P2SH + Sapling; at NU8 + 1; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1j8jgd2veckfxv4lx5snl65cck7afde2hv0hd6hhzdqg65kxyxl7w4jgmjzdcattpmq5p5nm74822kw8hmj8j425f4ljhxu7lxnype5nhfzc6kx3v0qlrv24x2hrtrmlvqspvwq3rqes",
       "context": {
         "network": "main",
@@ -4237,7 +4237,7 @@
       }
     },
     {
-      "name": "P2PKH + Sapling UA, sender opting into the proposed public fallback; after NU8; from ironwood",
+      "name": "P2PKH + Sapling UA, sender passing the deprecated allowPublicFallback option (no effect since 3.0.0); after NU8; from ironwood",
       "scope": "library",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
@@ -4258,7 +4258,7 @@
       }
     },
     {
-      "name": "P2PKH + Sapling UA, sender opting into the proposed public fallback; before NU8; from ironwood",
+      "name": "P2PKH + Sapling UA, sender passing the deprecated allowPublicFallback option (no effect since 3.0.0); before NU8; from ironwood",
       "scope": "library",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
@@ -4280,7 +4280,7 @@
       "crossingAmountPublic": true
     },
     {
-      "name": "P2PKH + Sapling UA, sender opting into the proposed public fallback; at NU8; from ironwood",
+      "name": "P2PKH + Sapling UA, sender passing the deprecated allowPublicFallback option (no effect since 3.0.0); at NU8; from ironwood",
       "scope": "library",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
@@ -4301,7 +4301,7 @@
       }
     },
     {
-      "name": "P2PKH + Sapling UA, sender opting into the proposed public fallback; at NU8 + 1; from ironwood",
+      "name": "P2PKH + Sapling UA, sender passing the deprecated allowPublicFallback option (no effect since 3.0.0); at NU8 + 1; from ironwood",
       "scope": "library",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
@@ -4514,11 +4514,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -4548,18 +4548,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "Testnet R0 UA, P2PKH + Sapling; at NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "utest1m3ceyxj8e7y9uwcnf30zwe433vhzl74lkcvwj7n0dpa5pm0v9tsm57g8z0x5g8uthkq0c2n2qcc08aykqta6eeyzuth80w0zr4pgu6djyes8xa2czf2xvlmtvlggge8pf8fcurkzp35",
       "context": {
         "network": "test",
@@ -4584,11 +4584,11 @@
         "funds": "transparent"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -4618,18 +4618,18 @@
         "funds": "ironwood"
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
     {
       "name": "Testnet R0 UA, P2PKH + Sapling; at NU8 + 1; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "utest1m3ceyxj8e7y9uwcnf30zwe433vhzl74lkcvwj7n0dpa5pm0v9tsm57g8z0x5g8uthkq0c2n2qcc08aykqta6eeyzuth80w0zr4pgu6djyes8xa2czf2xvlmtvlggge8pf8fcurkzp35",
       "context": {
         "network": "test",
@@ -5249,11 +5249,11 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -5300,7 +5300,7 @@
     {
       "name": "R0 UA, P2PKH + Sapling + Orchard; frozen ironwood; after NU8; from coinbase",
       "scope": "library",
-      "note": "Pays a receiver outside the frozen pools, as the freeze draft's block-template rule does for a miner address. Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays a receiver outside the frozen pools, as the freeze draft's block-template rule does for a miner address. Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7",
       "context": {
         "network": "main",
@@ -5745,11 +5745,11 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -5796,7 +5796,7 @@
     {
       "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); frozen ironwood; after NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
         "network": "main",
@@ -7344,11 +7344,11 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -7384,18 +7384,19 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
-      }
+      },
+      "spentTotalPublic": true
     },
     {
       "name": "R0 UA, P2PKH + Sapling + Orchard; closed ironwood; after NU8; from coinbase",
       "scope": "library",
-      "note": "Pays a receiver outside the closed pools: from the closure height a coinbase can't create a note in a closed pool either. The closure draft states no block-template rule, so this is the library's answer. Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays a receiver outside the closed pools: from the closure height a coinbase can't create a note in a closed pool either. The closure draft states no block-template rule, so this is the library's answer. Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7",
       "context": {
         "network": "main",
@@ -7846,11 +7847,11 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
       }
     },
@@ -7886,18 +7887,19 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": null
-      }
+      },
+      "spentTotalPublic": true
     },
     {
       "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); closed ironwood; after NU8; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
         "network": "main",
@@ -9102,11 +9104,11 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": 3685050
       }
     },
@@ -9142,18 +9144,18 @@
         }
       },
       "expect": {
-        "verdict": "cannot_pay_from_these_funds",
-        "lands": null,
-        "receiver": "sapling",
-        "public": null,
-        "fallback": null,
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
         "recheckAt": 3685050
       }
     },
     {
       "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); closed sapling; at closure - 1; from coinbase",
       "scope": "library",
-      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does. Whether ZIP 316 allows this is open: https://github.com/zcash/zips/issues/1610",
+      "note": "Pays the transparent receiver because a coinbase can't pay Sapling after NU8 (ZIP 219), as Zebra does and as ZIP 316 now requires (https://zips.z.cash/zip-0316).",
       "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
       "context": {
         "network": "main",

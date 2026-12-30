@@ -78,10 +78,10 @@ test("a receiver in a frozen pool is skipped and the next one is paid, marked as
   assert.deepEqual(core(checkRecipient(OPQ, ctx("transparent", { ironwood: F }))), { verdict: "pay_public", lands: "pq", receiver: "pq", fallback: true });
 });
 
-test("skipping a frozen Orchard receiver doesn't let a wallet skip a Sapling receiver it can't fund after NU8", () => {
+test("a frozen Orchard receiver skipped, then a Sapling receiver ZIP 219 forbids after NU8: the transparent receiver is paid", () => {
   const v = checkRecipient(TSO, ctx("transparent", { ironwood: F }));
-  assert.equal(v.verdict, "cannot_pay_from_these_funds");
-  assert.equal(v.receiver, "sapling");
+  assert.deepEqual(core(v), { verdict: "pay_public", lands: "transparent", receiver: "p2pkh", fallback: true });
+  assert.match(v.message, /frozen/);
 });
 
 test("a freeze changes nothing for an address with no receiver in the frozen pool", () => {

@@ -46,7 +46,7 @@ test("a new transparent address or a new recipient output asks again", () => {
 });
 
 test("a changed verdict or Receiver asks again, in that order of precedence", () => {
-  const verdict = cases.find((c) => c.name.includes("becomes cannot_pay_from_these_funds"));
+  const verdict = cases.find((c) => c.name.includes("becomes pay_public (its transparent receiver)"));
   assert.ok(verdict, "verdict-change case");
   assert.deepEqual(verdict.expect, { askAgain: true, reason: "verdict changed" });
 

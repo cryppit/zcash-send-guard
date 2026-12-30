@@ -18,8 +18,9 @@ export interface SenderCapabilities {
     /** Can write post-quantum outputs (ZIP 273). Default true. */
     pq?: boolean;
     /**
-     * Opts into the public fallback proposed in the draft ZIP: pay a Unified Address's transparent receiver when a
-     * more preferred receiver can't be funded, after the user consents. Not allowed by ZIP 316 today. Default false.
+     * @deprecated No effect since 3.0.0. ZIP 316 now requires the transparent receiver of a Unified Address when the
+     * Sapling receiver can't be paid from these funds after NU8 (ZIP 219), so the guard always returns `pay_public`
+     * with `fallback: true` for that case. Kept so existing callers still compile.
      */
     allowPublicFallback?: boolean;
 }
@@ -76,8 +77,8 @@ export interface Verdict {
      * other payments are public anyway. Can be set together with `spentTotalPublic`.
      */
     crossingAmountPublic?: boolean;
-    /** A more preferred receiver in the Unified Address was skipped (because its pool is frozen, the sender can't build
-     *  shielded outputs, or with `allowPublicFallback`). */
+    /** A more preferred receiver in the Unified Address was skipped (because its pool is frozen or closed, the sender
+     *  can't build shielded outputs, or after NU8 its Sapling receiver can't be paid from these funds: ZIP 219, ZIP 316). */
     fallback?: boolean;
     /** The ZIP rule(s) behind the verdict. */
     rule: string;

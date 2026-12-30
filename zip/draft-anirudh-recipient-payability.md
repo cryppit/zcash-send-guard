@@ -40,16 +40,16 @@ outputs, which are transparent-protocol outputs. [^zip-0273-privacy]
 
 Since NU6.3 and NU8, whether a valid Zcash address can be paid depends on more than the address.
 It also depends on the payment height, on the pool that funds the payment, and on what the Sender
-can build. The rules are spread across ZIPs 211, 219, 273, 316, 320 and 326. One case is not
-covered by any of them: a Unified Address whose most preferred Receiver can't be funded from the
-Sender's funds. No ZIP says what the Sender does next.
+can build. The rules are spread across ZIPs 211, 219, 273, 316, 320 and 326, and they interact:
+after NU8, a Unified Address whose most preferred Receiver is Sapling can't be paid there from
+non-Sapling funds (ZIP 219), and ZIP 316 then has the Sender use the next Receiver.
 
 This ZIP specifies one procedure. It takes a recipient string, a network, a payment height, a
 funding pool and the Sender's capabilities, and returns one verdict from a fixed set, together with
-the Receiver chosen, the pool the payment lands in, and whether it lands public. For the uncovered
-case it returns `cannot_pay_from_these_funds`; whether a Sender may instead pay another Receiver of
-the same address is a question for ZIP 316. [^zips-1610] It also requires that a Sender never
-reports a valid address as invalid because it can't pay it.
+the Receiver chosen, the pool the payment lands in, and whether it lands public. For that case it
+returns `pay_public` at the transparent Receiver, marked as a *fallback*, or
+`cannot_pay_from_these_funds` when the address has no transparent Receiver. It also requires that a
+Sender never reports a valid address as invalid because it can't pay it.
 
 
 # Motivation
@@ -106,8 +106,6 @@ can pay (see [Frozen pools] and [Pools closed to note creation]).
 * Payment heights before NU5 activation.
 * How a Sender obtains and records the user's consent. That is ZIP 315's subject.
   [^zip-0315-leakage-consent]
-* Which Receiver a Sender may pay when the most preferred Receiver it supports can't be funded.
-  That is ZIP 316's subject. [^zips-1610]
 
 
 # Specification
@@ -226,24 +224,26 @@ under consensus, and the Sender may still decline it. See [Open issues].
         invalid. [^zip-0273-schemes] If not `pq`, return `wallet_cannot_pay`. Otherwise return
         `pay_public`, landing as a PQ output.
       * **Sapling**: supported if `shielded`. If NU8 is not active, or the funding pool is Sapling,
-        return `pay`, landing in Sapling. Otherwise return `cannot_pay_from_these_funds` (see
-        [Sapling and transparent Receivers after NU8]).
+        return `pay`, landing in Sapling. Otherwise ZIP 219 forbids this Sapling output, so skip
+        the Sapling Receiver, as ZIP 316 requires for a Receiver another rule forbids (see
+        [Sapling and transparent Receivers after NU8]). [^zip-0316-priority]
       * **P2PKH or P2SH**: return `pay_public`, landing transparent. If an Orchard or Sapling
-        Receiver was skipped because the Sender is not `shielded`, the result is a *fallback*, as
-        ZIP 316 already allows.
+        Receiver was skipped because the Sender is not `shielded`, or the Sapling Receiver was
+        skipped under ZIP 219, the result is a *fallback*, as ZIP 316 allows.
 
       If a Receiver was skipped because its pool is frozen or closed, the Receiver paid is a
       *fallback*, whichever kind it is.
    5. If no Receiver remains: return `pool_frozen` if a Receiver was skipped because its pool is
       frozen; otherwise `pool_closed` if one was skipped because its pool is closed to note
-      creation; otherwise `wallet_cannot_pay`.
+      creation; otherwise `cannot_pay_from_these_funds` if the Sapling Receiver was skipped under
+      ZIP 219; otherwise `wallet_cannot_pay`.
 
 ## Re-checking at build time
 
 A verdict holds for one payment height. A Sender that checks an address when it is entered and
 builds the transaction later can cross an upgrade in between: the same address can go from `pay`
-landing in Sapling to `cannot_pay_from_these_funds`, and an address with a PQ receiver can go from
-`not_yet_payable` to `pay_public`.
+landing in Sapling to `pay_public` landing transparent, or to `cannot_pay_from_these_funds`, and an
+address with a PQ receiver can go from `not_yet_payable` to `pay_public`.
 
 * A Sender MUST apply the procedure again when it builds the transaction, with the payment height
   of that transaction. It MUST NOT build from a verdict computed earlier.
@@ -275,11 +275,15 @@ closes is between the check and the build.
 
 ## Sapling and transparent Receivers after NU8
 
-ZIP 316 and ZIP 219 don't say which Receiver, if any, a Sender may pay when the most preferred
-Receiver it supports is a Sapling Receiver that it can't fund after NU8. This ZIP returns
-`cannot_pay_from_these_funds` for that case. Whether a Sender may instead pay a transparent Receiver
-of the same address, and on what conditions, is a question for ZIP 316's owners. [^zips-1610] If
-ZIP 316 adopts an answer, step 7.4 will follow it.
+After NU8, ZIP 219 forbids a Sapling output funded from outside the Sapling pool. ZIP 316 says a
+Sender uses the most preferred Receiver it supports, "excluding any Receiver that other rules of
+transaction construction prohibit it from using for that payment". [^zip-0316-priority] So for a
+Unified Address with Sapling and transparent Receivers, paid from transparent or Ironwood funds, the
+Sender pays the transparent Receiver, and the payment and its amount are public: this ZIP returns
+`pay_public` with *fallback* set, so the Sender can tell the user why before sending. An address
+with no transparent Receiver gets `cannot_pay_from_these_funds`. (Earlier drafts returned
+`cannot_pay_from_these_funds` for both, while ZIP 316 had no answer; the question was raised in
+zips#1610 [^zips-1610] and ZIP 316 changed in December 2026.)
 
 ## Frozen pools
 
@@ -369,8 +373,9 @@ made-up height, one block before, at and after it. Cases with `closedHeights` gi
 to note creation at $h$ the same way. Next to the expected result, `spentTotalPublic` marks a
 payment from a pool closed to note creation and `crossingAmountPublic` a shielded payment that lands
 in another pool than its funds; each is present only where it is true. Cases marked `"scope": "library"`
-exercise options of the reference implementation that this ZIP doesn't define (the
-`allowPublicFallback` option, and coinbase as a funding source); they are not conformance cases.
+exercise options of the reference implementation that this ZIP doesn't define (coinbase as a
+funding source, and the deprecated `allowPublicFallback` option, which has no effect); they are not
+conformance cases.
 
 
 # Examples
@@ -386,22 +391,23 @@ wallet holds only Ironwood funds.
 
 | Payment height $h$ | Funding pool | Verdict | Lands in |
 |---|---|---|---|
-| 3,684,995 | Ironwood | `pay` (next possible change: 3,685,000) | Sapling |
-| 3,685,000 | Ironwood | `cannot_pay_from_these_funds` | — |
-| 3,685,100 | Transparent | `cannot_pay_from_these_funds` | — |
+| 3,684,999 | Ironwood | `pay` (next possible change: 3,685,000) | Sapling |
+| 3,685,000 | Ironwood | `pay_public` (*fallback*) | Transparent (P2PKH) |
+| 3,685,100 | Transparent | `pay_public` (*fallback*) | Transparent (P2PKH) |
 | 3,685,100 | Sapling | `pay` | Sapling |
 
-At 3,684,995 the Sapling Receiver is the most preferred Receiver the wallet supports, and NU8 is not yet active, so
+At 3,684,999 the Sapling Receiver is the most preferred Receiver the wallet supports, and NU8 is not yet active, so
 the payment is shielded. From 3,685,000, ZIP 219 forbids the wallet to fund a Sapling output from Ironwood or
-transparent funds, and ZIP 316 does not let it skip the Sapling Receiver, so the verdict is
-`cannot_pay_from_these_funds`. The address is still valid, and the wallet must not call it invalid; it can tell the
-user that Sapling funds can pay it, or that the recipient can give an address with an Orchard Receiver. The procedure
-does not pick the P2PKH Receiver; see [Sapling and transparent Receivers after NU8].
+transparent funds, so ZIP 316 has it skip the Sapling Receiver and pay the P2PKH Receiver: the verdict is
+`pay_public`, marked as a *fallback*. The payment and its amount are public, so the wallet should say so before
+sending; it can also tell the user that Sapling funds would keep the payment shielded, or that the recipient can give
+an address with an Orchard Receiver. See [Sapling and transparent Receivers after NU8].
 
 The same example shows why the procedure is run again at build time. Suppose the wallet checks the address with
-$h$ = 3,684,995, the user confirms a shielded payment, and the wallet builds the transaction five blocks later, for
-$h$ = 3,685,000. The new verdict is `cannot_pay_from_these_funds`, so the wallet must not send on the earlier
-confirmation. The "next possible change" of 3,685,000 tells it, at the first check, that this could happen.
+$h$ = 3,684,999, the user confirms a shielded payment, and the wallet builds the transaction one block later, for
+$h$ = 3,685,000. The new verdict is `pay_public` at the P2PKH Receiver: the payment would now be public, so the
+wallet must not send on the earlier confirmation, and asks the user again. The "next possible change" of 3,685,000
+tells it, at the first check, that this could happen.
 
 ## An address that expires
 
@@ -429,10 +435,10 @@ its miner address the same Unified Address as above, with a Sapling and a P2PKH 
   as outside this ZIP.
 
 The pool's rewards then land transparent: the amount and the payout are public, they can be spent only after 100
-confirmations, and they can no longer be shielded into Sapling, so the pool sweeps them into Ironwood instead. Whether
-skipping the Sapling Receiver for the transparent one is allowed here is the same question as for wallets, raised in
-zips#1610. [^zips-1610] A miner address with an Orchard Receiver avoids the question: from NU6.3 its rewards land in
-the *Ironwood pool*. [^zip-0213]
+confirmations, and they can no longer be shielded into Sapling, so the pool sweeps them into Ironwood instead.
+Skipping the Sapling Receiver for the transparent one follows the same ZIP 316 rule as for wallets.
+[^zip-0316-priority] A miner address with an Orchard Receiver keeps its rewards shielded: from NU6.3 they land in the
+*Ironwood pool*. [^zip-0213]
 
 # Rationale
 
@@ -440,14 +446,16 @@ the *Ironwood pool*. [^zip-0213]
 whether some Receivers can be paid at all. Without it, no answer about a Sapling Receiver after NU8
 is right for every Sender.
 
-**Why `cannot_pay_from_these_funds`, not a fallback.** ZIP 316 forbids skipping a supported
-Receiver, and Revision 2 exists in part because Senders falling back to transparent Receivers was a
-privacy risk. [^zip-0316-rev2] When Unified Addresses were designed, the expectation was that a
-UA-aware Sender pays a transparent Receiver only when it can't send to any shielded Receiver the
-address provides; otherwise it either pays or doesn't make the payment. [^zips-470] For address
-derivation, ZIP 316 now states that a failed check MUST NOT trigger fallback to a legacy receiver.
-[^zip-0316-uivk] Whether a fallback with the user's consent should be allowed for payments is for
-ZIP 316 to decide. [^zips-1610] Until it does, this ZIP refuses.
+**Why a fallback to the transparent Receiver, marked as one.** ZIP 316 now excludes a Receiver that
+another rule prohibits for the payment and uses the most preferred one left. [^zip-0316-priority]
+When Unified Addresses were designed, the expectation was that a UA-aware Sender pays a transparent
+Receiver only when it can't send to any shielded Receiver the address provides; [^zips-470] after
+NU8, a Sender with no Sapling funds can't send to the Sapling Receiver, so that is the case here.
+Falling back to transparent Receivers was a privacy risk, and Revision 2 exists in part because of
+it, [^zip-0316-rev2] so the verdict is `pay_public` with *fallback* set: the Sender knows the payment
+became public because a shielded Receiver was skipped, and can ask the user first. For address
+derivation, ZIP 316 still states that a failed check MUST NOT trigger fallback to a legacy
+receiver; [^zip-0316-uivk] that rule is about deriving addresses, not paying them.
 
 **Why a PQ receiver in a Revision 0 address is accepted.** ZIP 273 forbids Producers from putting
 it there, but places no rule on Consumers, [^zip-0273-receiver] and librustzcash accepts it when
@@ -487,8 +495,9 @@ do: ask the recipient for an address that is still payable.
 
 `zcash-send-guard`: TypeScript with no runtime dependencies, MIT licensed. It decodes as specified
 in ZIPs 316 (Revisions 0 and 2), 320 and 273, validates Sapling and Orchard Receiver keys, and is
-tested against the zcash-test-vectors for those ZIPs. Its `allowPublicFallback` option and its
-answers for coinbase are library features outside this ZIP. It takes the pools frozen at $h$ as freeze
+tested against the zcash-test-vectors for those ZIPs. Its answers for coinbase are a library
+feature outside this ZIP; its `allowPublicFallback` option is deprecated and has no effect. It
+takes the pools frozen at $h$ as freeze
 heights per pool, and the pools closed to note creation at $h$ as closure heights per pool; the test
 vectors include cases for both with made-up heights, since none is set on any network.
 
@@ -512,10 +521,8 @@ vectors include cases for both with made-up heights, since none is set on any ne
   248). It treats a TEX Address as not payable by a coinbase, because ZIP 320 requires that only funds from
   transparent inputs be sent to it. Should this ZIP cover the coinbase case normatively, given that ZIP 219 already
   asks block template software to reject Sapling-only miner addresses? The reference
-  implementation pays the transparent Receiver of a Sapling and transparent miner address after NU8;
-  whether that is allowed depends on the answer in zips#1610. [^zips-1610]
-* **Sapling and transparent Receivers after NU8.** Raised with ZIP 316's owners as zips#1610.
-  [^zips-1610] Until ZIP 316 answers, this ZIP returns `cannot_pay_from_these_funds`.
+  implementation pays the transparent Receiver of a Sapling and transparent miner address after NU8,
+  following ZIP 316. [^zip-0316-priority]
 * **Frozen pools.** The freeze draft is itself a Draft, and how restriction announcements are
   authenticated is still open there. [^draft-freeze] Should skipping a Receiver in a frozen pool be
   stated in that ZIP's requirements for wallets, or in ZIP 316, with this ZIP referring to it?

@@ -49,15 +49,18 @@ a height and a description of the sender.
 
 ZIP 316: a sender MUST use the most preferred receiver type it supports. ZIP 219 (NU8): wallets MUST NOT create
 Sapling outputs together with non-Sapling inputs. For a Revision 0 UA with Sapling and P2PKH receivers, paid from
-Ironwood funds after NU8, neither ZIP says what the sender does next. librustzcash picks the Sapling receiver and its
-builder then fails with `SaplingPoolDeposit`. The guard and the draft say `cannot_pay_from_these_funds`. Whether a
-sender may pay the transparent receiver with the user's consent is now a question for ZIP 316's owners
-([zcash/zips#1610](https://github.com/zcash/zips/issues/1610)); the library keeps it as an option,
-`allowPublicFallback`, off by default and outside the draft. (Earlier drafts proposed a ZIP 316 amendment for this;
-on 21 Dec, following review on the forum, it was taken out of the draft and raised as that issue.)
+Ironwood funds after NU8, neither ZIP said what the sender does next. librustzcash picks the Sapling receiver and its
+builder then fails with `SaplingPoolDeposit`. We asked ZIP 316's owners in
+[zcash/zips#1610](https://github.com/zcash/zips/issues/1610). On 29 Dec ZIP 316 answered: the sender leaves out any
+receiver that another transaction-construction rule forbids for the payment, and uses the most preferred one left
+([ZIP 316](https://zips.z.cash/zip-0316)). So from 3.0.0 the guard and the draft pay the transparent receiver
+(`pay_public`, `fallback: true`, with a message asking the user to confirm), and return `cannot_pay_from_these_funds`
+only when no transparent receiver is left. `allowPublicFallback` has no effect and is kept so callers still compile.
 
-(The first version of this note called it a conflict and defaulted to a public fallback. An independent review on
-19 Dec showed that both rules can be met by not paying, and that librustzcash fails rather than falling back.)
+History: the first version of this note (19 Dec) called it a conflict and defaulted to a public fallback; an
+independent review showed that both rules could be met by not paying, so 1.x and 2.x refused, with the fallback as an
+opt-in option. Earlier drafts proposed a ZIP 316 amendment; on 21 Dec it was taken out of the draft and raised as
+zips#1610 instead.
 
 ## Verdicts
 
@@ -84,7 +87,7 @@ checkRecipient(address: string, ctx: {
   height?: number;          // the height of the block the transaction will be mined in; default: latest rules
   time?: number;            // unix seconds, for expiry-time metadata
   funds: "transparent" | "sapling" | "ironwood";
-  sender?: { shielded?: boolean; tex?: boolean; revision2?: boolean; pq?: boolean; allowPublicFallback?: boolean };
+  sender?: { shielded?: boolean; tex?: boolean; revision2?: boolean; pq?: boolean; allowPublicFallback?: boolean /* deprecated, no effect */ };
 })
 ```
 

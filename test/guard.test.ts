@@ -33,21 +33,33 @@ test("an Orchard receiver is paid into Ironwood after NU6.3, into Orchard before
   assert.equal(checkRecipient(ua, { network: "main", height: NU63, funds: "sapling" }).lands, "ironwood");
 });
 
-test("old UA with Sapling + P2PKH after NU8, from Ironwood funds: ZIP 316 + ZIP 219 leave no payable receiver", () => {
+test("old UA with Sapling + P2PKH after NU8, from Ironwood funds: ZIP 316 skips the Sapling receiver ZIP 219 forbids and pays transparent", () => {
   const ua = encodeUnified("u", "main", [t, s]);
   const v = checkRecipient(ua, { ...after, funds: "ironwood" });
-  assert.equal(v.verdict, "cannot_pay_from_these_funds");
-  assert.equal(v.receiver, "sapling");
-  assert.match(v.rule, /ZIP 219/);
-  assert.match(v.message, /transparent receiver/);
-});
-
-test("old UA with Sapling + P2PKH: a sender that opts into the proposed public fallback pays transparent, marked", () => {
-  const ua = encodeUnified("u", "main", [t, s]);
-  const v = checkRecipient(ua, { ...after, funds: "ironwood", sender: { allowPublicFallback: true } });
   assert.deepEqual(pick(v), { verdict: "pay_public", lands: "transparent", receiver: "p2pkh", public: true, memo: false });
   assert.equal(v.fallback, true);
-  assert.match(v.message, /public/i);
+  assert.match(v.rule, /ZIP 219, ZIP 316$/);
+  assert.doesNotMatch(v.rule, /draft|proposed/);
+  assert.match(v.message, /Sapling receiver can't be paid from shielded \(Ironwood\) funds/);
+  assert.match(v.message, /public/);
+});
+
+test("old UA with Sapling + P2PKH: allowPublicFallback no longer changes anything (deprecated)", () => {
+  const ua = encodeUnified("u", "main", [t, s]);
+  for (const funds of ["transparent", "sapling", "ironwood"] as const) {
+    for (const height of [NU8 - 1, NU8, NU8 + 100]) {
+      const plain = checkRecipient(ua, { network: "main", height, funds });
+      assert.deepEqual(checkRecipient(ua, { network: "main", height, funds, sender: { allowPublicFallback: true } }), plain);
+      assert.deepEqual(checkRecipient(ua, { network: "main", height, funds, sender: { allowPublicFallback: false } }), plain);
+    }
+  }
+});
+
+test("old UA with Sapling + P2SH after NU8, from transparent funds: pays the P2SH receiver", () => {
+  const ua = encodeUnified("u", "main", [{ typecode: 1, data: P2PKH }, s]);
+  const v = checkRecipient(ua, { ...after, funds: "transparent" });
+  assert.deepEqual(pick(v), { verdict: "pay_public", lands: "transparent", receiver: "p2sh", public: true, memo: false });
+  assert.equal(v.fallback, true);
 });
 
 test("old UA with Sapling + P2PKH: from Sapling funds, or before NU8, it lands in Sapling", () => {
@@ -246,16 +258,14 @@ function le64(n: bigint): Uint8Array {
   return b;
 }
 
-test("upgrade boundary: a P2PKH + Sapling UA paid from Ironwood changes verdict exactly at the NU8 block", () => {
+test("upgrade boundary: a P2PKH + Sapling UA paid from Ironwood goes public exactly at the NU8 block", () => {
   const ua = encodeUnified("u", "main", [t, s]);
   const at = (height: number, sender = {}) => checkRecipient(ua, { network: "main", height, funds: "ironwood", sender });
   assert.equal(at(NU8 - 1).verdict, "pay");
   assert.equal(at(NU8 - 1).lands, "sapling");
-  assert.equal(at(NU8).verdict, "cannot_pay_from_these_funds");
-  assert.equal(at(NU8 + 1).verdict, "cannot_pay_from_these_funds");
-  // with the consented fallback, NU8 is where a shielded payment becomes a public one
-  assert.equal(at(NU8 - 1, { allowPublicFallback: true }).lands, "sapling");
-  assert.deepEqual([at(NU8, { allowPublicFallback: true }).verdict, at(NU8, { allowPublicFallback: true }).lands], ["pay_public", "transparent"]);
+  // NU8 is where a shielded payment becomes a public one (ZIP 219 + ZIP 316)
+  assert.deepEqual([at(NU8).verdict, at(NU8).lands], ["pay_public", "transparent"]);
+  assert.deepEqual([at(NU8 + 1).verdict, at(NU8 + 1).lands], ["pay_public", "transparent"]);
 });
 
 test("recheckAt: the next payment height at which the verdict could change (a hint, never a reason to skip a re-check)", () => {

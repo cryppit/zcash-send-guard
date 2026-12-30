@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.0.0 (2026-12-30)
+
+**After NU8, a unified address with Sapling and transparent receivers is paid at its transparent receiver when the
+Sapling receiver can't be paid from these funds.** ZIP 316 now says a Sender uses the most preferred receiver it
+supports, "excluding any Receiver that other rules of transaction construction prohibit it from using for that
+payment" (https://zips.z.cash/zip-0316). We asked the question in zcash/zips#1610; the ZIP changed on 29 Dec 2026.
+
+- Breaking: `checkRecipient` returns `pay_public`, landing transparent, with `fallback: true`, where it returned
+  `cannot_pay_from_these_funds`: a Sapling + P2PKH or Sapling + P2SH unified address after NU8, paid from transparent
+  or Ironwood funds (also after a frozen or closed Orchard receiver is skipped). The message says why and asks the user
+  to confirm, since the payment and its amount are public. `rule` is `"ZIP 219, ZIP 316"` (no longer the draft's
+  proposed fallback). An address with no transparent receiver still gets `cannot_pay_from_these_funds`.
+- Deprecated: `sender.allowPublicFallback` has no effect. It stays in `SenderCapabilities` so callers still compile.
+- Vectors: 24 of the 507 payability cases, all conformance cases, change from `cannot_pay_from_these_funds` to
+  `pay_public`. 2 of them pay from a pool closed to note creation, so they now also carry `spentTotalPublic` (24 cases
+  instead of 22). The 4 `allowPublicFallback` cases are renamed and give the same answers as without the option. Coinbase notes
+  cite ZIP 316 instead of the open question. One rebuild case is renamed ("becomes pay_public (its transparent
+  receiver)"); its expected result is unchanged.
+- Upstream vectors (`upstream/`, zcash-test-vectors format): 12 `nu8_payment_pool` rows change from `none`,
+  `sapling_needs_sapling_funds` to `legacy_transparent`, `ok`.
+- Draft ZIP, README and DESIGN.md follow ZIP 316; the draft's worked examples now use the heights in the vectors
+  (3,684,999 instead of 3,684,995, which no vector had).
+
 ## 2.6.1 (2026-12-28)
 
 **Sapling address checks are about 98 times faster.** The slowness was reported by jerydam (zcash-linkcheck).

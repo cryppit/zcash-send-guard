@@ -57,9 +57,15 @@ class Nu8PaymentPool(unittest.TestCase):
 
     def test_sapling_receiver_across_nu8(self):
         self.assertEqual(self.at(UA0, NU8 - 1, "ironwood"), ("sapling", "ok"))
-        self.assertEqual(self.at(UA0, NU8, "ironwood"), ("none", "sapling_needs_sapling_funds"))
-        self.assertEqual(self.at(UA0, NU8, "legacy_transparent"), ("none", "sapling_needs_sapling_funds"))
+        # ZIP 316: the Sapling receiver ZIP 219 forbids is skipped, and the transparent receiver is paid.
+        self.assertEqual(self.at(UA0, NU8, "ironwood"), ("legacy_transparent", "ok"))
+        self.assertEqual(self.at(UA0, NU8, "legacy_transparent"), ("legacy_transparent", "ok"))
         self.assertEqual(self.at(UA0, NU8, "sapling"), ("sapling", "ok"))
+
+    def test_sapling_only_ua_after_nu8_has_no_receiver_left(self):
+        sapling_ua = next(a for a in pv.corpus() if a["kind"] == "unified" and a["receivers"] == ["sapling"]
+                          and not a["expiry"] and a["network"] == "main")
+        self.assertEqual(self.at(sapling_ua["address"], NU8, "ironwood"), ("none", "sapling_needs_sapling_funds"))
 
     def test_orchard_receiver_lands_in_ironwood_from_nu6_3(self):
         orchard_only = next(a for a in pv.corpus() if a["receivers"] == ["orchard"] and a["network"] == "main")

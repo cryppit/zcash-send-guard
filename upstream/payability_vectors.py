@@ -13,8 +13,8 @@ Two sets:
   of the draft ZIP "Recipient Payability" (zip/ in this repository), steps 4 to 7: ZIP 316 receiver priority with the
   PQ receiver after Orchard (ZIP 273), Orchard receivers landing in Ironwood from NU6.3 (ZIP 326), PQ receivers payable
   from NU8 (ZIP 273, ZIP 280), Sapling receivers payable only from Sapling funds from NU8 (ZIP 219), and TEX addresses
-  paid from shielded funds in two transactions (ZIP 320). A Sapling receiver that can't be funded is not skipped for a
-  transparent one: that question is open in zcash/zips#1610.
+  paid from shielded funds in two transactions (ZIP 320). A Sapling receiver that can't be funded is skipped, and the
+  address's transparent receiver, if any, is paid, as ZIP 316 now requires (https://zips.z.cash/zip-0316).
 
 Inputs are the zcash-test-vectors JSON files in sources/ (commit 6a87933), whose receiver fields say which receivers
 each address has, plus sources/extra.json. No address is decoded here, so the vectors don't depend on any decoder.
@@ -121,7 +121,9 @@ def payment_pool(entry, network, height, funds):
         return "legacy_transparent", "ok"
     if kind == "tex":
         return "legacy_transparent", "ok" if funds == "legacy_transparent" else "tex_two_transactions"
-    # Unified and Sapling addresses: ZIP 316 priority, PQ after Orchard (ZIP 273).
+    # Unified and Sapling addresses: ZIP 316 priority, PQ after Orchard (ZIP 273). ZIP 316 skips a receiver that
+    # another rule forbids for this payment (here ZIP 219's Sapling rule) and uses the next one.
+    sapling_skipped = False
     for r in ("orchard", "pq", "sapling", "p2pkh", "p2sh"):
         if r not in receivers:
             continue
@@ -132,8 +134,11 @@ def payment_pool(entry, network, height, funds):
         if r == "sapling":
             if not active("nu8") or funds == "sapling":
                 return "sapling", "ok"
-            return "none", "sapling_needs_sapling_funds"
+            sapling_skipped = True
+            continue
         return "legacy_transparent", "ok"
+    if sapling_skipped:
+        return "none", "sapling_needs_sapling_funds"
     return "none", "no_known_receiver"
 
 

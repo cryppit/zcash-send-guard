@@ -37,15 +37,18 @@ receiver type. The rules are steps 4 to 7 of the draft ZIP in [`zip/`](../zip/).
 | Address | Height | Funds | Lands in | Reason |
 |---|---|---|---|---|
 | `u1l8xun…` (P2PKH + Sapling) | 3,684,999 | Ironwood | `sapling` | `ok` |
-| `u1l8xun…` | 3,685,000 (NU8) | Ironwood | `none` | `sapling_needs_sapling_funds` |
+| `u1l8xun…` | 3,685,000 (NU8) | Ironwood | `legacy_transparent` | `ok` |
 | `u1l8xun…` | 3,685,000 | Sapling | `sapling` | `ok` |
+| a Sapling-only `u1…` | 3,685,000 | Ironwood | `none` | `sapling_needs_sapling_funds` |
 | an Orchard-only `u1…` | 3,428,142 | transparent | `orchard` | `ok` |
 | the same | 3,428,143 (NU6.3) | transparent | `ironwood` | `ok` |
 | a PQ-only `tu1…` | 3,684,999 | Ironwood | `none` | `pq_not_yet_active` |
 | a TEX address | any | Ironwood | `legacy_transparent` | `tex_two_transactions` |
 
-A Sapling receiver that can't be funded is never paid through the address's transparent receiver: whether a Sender
-may do that is open in [zcash/zips#1610](https://github.com/zcash/zips/issues/1610). Coinbase is not covered.
+A Sapling receiver that can't be funded after NU8 is skipped and the address's transparent receiver, if it has one,
+is paid, as [ZIP 316](https://zips.z.cash/zip-0316) now requires (we asked in
+[zcash/zips#1610](https://github.com/zcash/zips/issues/1610)). Until 30 Dec 2026 these rows said `none`,
+`sapling_needs_sapling_funds`; 12 rows changed. Coinbase is not covered.
 
 ## Where the inputs come from
 

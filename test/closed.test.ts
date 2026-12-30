@@ -94,10 +94,9 @@ test("a receiver in a closed pool is skipped and the next one is paid, marked as
   assert.doesNotMatch(p.message, /frozen/i);
 });
 
-test("skipping a closed Orchard receiver doesn't let a wallet skip a Sapling receiver it can't fund after NU8", () => {
+test("a closed Orchard receiver skipped, then a Sapling receiver ZIP 219 forbids after NU8: the transparent receiver is paid", () => {
   const v = checkRecipient(TSO, ctx("transparent", { ironwood: C }));
-  assert.equal(v.verdict, "cannot_pay_from_these_funds");
-  assert.equal(v.receiver, "sapling");
+  assert.deepEqual(core(v), { verdict: "pay_public", lands: "transparent", receiver: "p2pkh", fallback: true });
 });
 
 test("an Orchard receiver is closed by the pool it lands in: Orchard before NU6.3, Ironwood after", () => {
@@ -163,9 +162,9 @@ test("when an Orchard receiver is skipped and the Sapling receiver then can't be
   const fz = checkRecipient(TSO, { network: "main", height: H, funds: "coinbase", freezeHeights: { ironwood: C } });
   assert.match(fz.rule, /Emergency Freeze/);
   assert.match(fz.message, /Orchard receiver is in a frozen pool/);
-  // from transparent funds: no payable receiver, and the message says why Orchard wasn't used
+  // from transparent funds: the transparent receiver, and the message says why Orchard wasn't used
   const tr = checkRecipient(TSO, ctx("transparent", { ironwood: C }));
-  assert.equal(tr.verdict, "cannot_pay_from_these_funds");
+  assert.equal(tr.verdict, "pay_public");
   assert.match(tr.rule, /Note Creation/);
   assert.match(tr.message, /Orchard receiver is in a pool closed to new notes/);
   // with nothing skipped, the messages are as before
@@ -173,15 +172,15 @@ test("when an Orchard receiver is skipped and the Sapling receiver then can't be
   assert.doesNotMatch(checkRecipient(TS, { network: "main", height: H, funds: "transparent" }).message, /Orchard/);
 });
 
-test("with the public fallback option, a skipped Orchard receiver and a ZIP 219 Sapling receiver are each explained", () => {
+test("a skipped Orchard receiver and a ZIP 219 Sapling receiver are each explained when the transparent receiver is paid", () => {
   for (const [heights, word, rule] of [[{ closedHeights: { ironwood: C } }, "a pool closed to new notes", /Note Creation/], [{ freezeHeights: { ironwood: C } }, "a frozen pool", /Emergency Freeze/]] as const) {
-    const v = checkRecipient(TSO, { network: "main", height: H, funds: "transparent", sender: { allowPublicFallback: true }, ...heights });
+    const v = checkRecipient(TSO, { network: "main", height: H, funds: "transparent", ...heights });
     assert.deepEqual(core(v), { verdict: "pay_public", lands: "transparent", receiver: "p2pkh", fallback: true });
     assert.match(v.message, new RegExp(`Orchard receiver is in ${word}`));
     assert.match(v.message, /Sapling receiver can't be paid from transparent funds/);
     assert.doesNotMatch(v.message, /shielded receivers are in/);
     assert.match(v.rule, rule);
-    assert.match(v.rule, /proposed fallback/);
+    assert.match(v.rule, /ZIP 219, ZIP 316$/);
   }
 });
 

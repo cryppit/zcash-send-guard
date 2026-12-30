@@ -67,7 +67,7 @@ function verdictFor(address, ctx) {
     if (ctx.funds === "ironwood" && !active("nu6_3"))
         throw new RangeError("Ironwood funds can't exist before NU6.3 (ZIP 258)");
     const coinbase = ctx.funds === "coinbase";
-    const caps = { shielded: true, tex: true, revision2: true, pq: true, allowPublicFallback: false, ...ctx.sender };
+    const caps = { shielded: true, tex: true, revision2: true, pq: true, ...ctx.sender };
     const frozen = (pool) => inEffect(ctx.freezeHeights, pool, ctx.height);
     const closed = (pool) => inEffect(ctx.closedHeights, pool, ctx.height);
     const d = decodeRecipient(address);
@@ -208,9 +208,9 @@ function verdictFor(address, ctx) {
         if (coinbase && transparent) {
             return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 213`, message: `${orchardWhy}Since NU8 a block reward can't go to this address's Sapling receiver, so it goes to the transparent receiver. ${COINBASE_TRANSPARENT}` };
         }
-        if (!transparent || !caps.allowPublicFallback) {
-            const t = transparent ? " It also has a transparent receiver, but ZIP 316 doesn't let a wallet skip the Sapling receiver to pay that one." : "";
-            return { verdict: "cannot_pay_from_these_funds", receiver: "sapling", ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 316`, message: `${orchardWhy}Since NU8, this address's Sapling receiver can only be paid from Sapling funds.${t} Pay from Sapling funds, or ask the recipient for a new unified address.` };
+        // ZIP 316: a Sender skips a receiver that another rule forbids it to pay (here ZIP 219) and uses the next one.
+        if (!transparent) {
+            return { verdict: "cannot_pay_from_these_funds", receiver: "sapling", ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 316`, message: `${orchardWhy}Since NU8, this address's Sapling receiver can only be paid from Sapling funds. Pay from Sapling funds, or ask the recipient for a new unified address.` };
         }
         fallback = true;
     }
@@ -221,7 +221,8 @@ function verdictFor(address, ctx) {
         return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: "ZIP 316", message: "This wallet can only send transparent payments, so it pays this address's transparent receiver. The payment will be public, although the recipient can also receive shielded payments." };
     }
     if (transparent) {
-        const why = fallback ? ` ${orchardWhy}Its Sapling receiver can't be paid from ${FUNDS_NAME[ctx.funds]} funds, so only the transparent receiver is left. Confirm before sending.` : "";
+        const plain = "The payment will go to this address's transparent receiver and will be public.";
+        const saplingSkipped = `${orchardWhy}Since NU8 this address's Sapling receiver can't be paid from ${FUNDS_NAME[ctx.funds]} funds, so the payment goes to its transparent receiver and will be public. Confirm before sending.`;
         return {
             verdict: "pay_public",
             lands: "transparent",
@@ -230,8 +231,8 @@ function verdictFor(address, ctx) {
             memo: false,
             fallback,
             ...expiry,
-            rule: fallback ? `${ruleWhy}ZIP 219, ZIP 316, draft ZIP Recipient Payability (proposed fallback)` : "ZIP 316",
-            message: `The payment will go to this address's transparent receiver and will be public.${why}`,
+            rule: fallback ? `${ruleWhy}ZIP 219, ZIP 316` : "ZIP 316",
+            message: fallback ? saplingSkipped : plain,
         };
     }
     if (skipped.has("frozen")) {
