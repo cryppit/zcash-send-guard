@@ -55,7 +55,8 @@ export declare function checkTxAcceptance(txHex: string, ctx: {
 export interface SendErrorExplanation {
     /**
      * outdated_app: the node refused a transaction built for another upgrade or in a retired format (the app needs an
-     * update). node_behind: the node refused a format the network accepts, so the server's node is the one out of date.
+     * update). node_behind: the node refused a format the network accepts, or a transaction built for the upgrade the network is on,
+     * so the server's node is the one out of date.
      * expired: the transaction passed its expiry height before it was mined. bad_transaction: the app built a transaction
      * no node accepts (an expiry above the maximum, a branch ID no upgrade uses). unknown: not an error this module knows.
      */

@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.1 (2026-12-31)
+
+**A send refused for its branch ID by a server that is behind no longer tells the user to update a correct app.**
+
+- Fixed: `explainSendError` with the transaction and the height. An `incorrect` or `wrong consensus branch id` refusal of
+  a transaction built for the upgrade the network is on now returns `node_behind` ("try another server"), with
+  `appUpgrade` and `networkUpgrade` both that upgrade. It returned `outdated_app`. The node refusing it is still on an
+  older upgrade: syncing, stuck, or on a chain that stopped there.
+- Unchanged: without the transaction, the same error is still `outdated_app`, the common case.
+- Found in lwp-conformance's local-network run of 31 Dec 2026, where Zaino 0.10.2 sits in front of a chain that stops
+  at NU6.3 and refuses an NU8 transaction this way. Its real message and transaction are now a test.
+
 ## 3.0.0 (2026-12-30)
 
 **After NU8, a unified address with Sapling and transparent receivers is paid at its transparent receiver when the
