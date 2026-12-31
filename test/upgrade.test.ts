@@ -57,6 +57,27 @@ test("with the transaction and the height, it says which upgrade the app is behi
   assert.match(r.message!, /on NU8 since block 3,685,000/);
 });
 
+test("a transaction built for the network's current upgrade, refused for its branch ID: the server's node is behind", () => {
+  // A node still on an older upgrade (stuck, or on a chain that stopped there) refuses a correct NU8 transaction with
+  // the same text an outdated app gets. With the transaction and the height, the app is shown to be right.
+  const r = explainSendError({ error: ZONP, txHex: v5Tx(0x42e13092), network: "main", height: NU8 + 500 });
+  assert.equal(r.code, "node_behind");
+  assert.equal(r.appUpgrade, "NU8");
+  assert.equal(r.networkUpgrade, "NU8");
+  assert.match(r.message!, /built for NU8, the upgrade the network is on/);
+  assert.match(r.message!, /Your ZEC is safe/);
+  assert.match(r.message!, /Try another server/);
+  assert.doesNotMatch(r.message!, /needs an update/);
+});
+
+test("Zaino's wrapped INTERNAL message for an NU8 transaction on a chain stopped at NU6.3 (lwp-conformance, 31 Dec 2026)", () => {
+  // The send.expired case of the local-network run: Zaino 0.10.2 in front of a Zebra chain that stops at NU6.3.
+  const zaino = 'InternalServerError: error receiving data from backing node: critical error in backing block source: validator rejected the query: rejected by validator: failed to validate tx: WtxId("private"), error: transaction did not pass consensus validation: transaction uses an incorrect consensus branch id';
+  const tx = "050000800a27a7269230e142000000000100000001abababababababababababababababababababababababababababababababab0000000000ffffffff0110270000000000001976a914111111111111111111111111111111111111111188ac000000";
+  assert.equal(explainSendError({ error: zaino, txHex: tx, network: "main", height: NU8 + 500 }).code, "node_behind");
+  assert.equal(explainSendError({ error: zaino }).code, "outdated_app", "without the transaction it can't tell, and keeps the common case");
+});
+
 test("an error it doesn't know is not guessed at", () => {
   const r = explainSendError({ error: "bad-txns-inputs-missingorspent" });
   assert.equal(r.code, "unknown");

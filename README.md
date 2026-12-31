@@ -274,7 +274,10 @@ Zcash format, such as a pasted txid, is an error too.
 format), `transaction version 7 not supported by the network upgrade Nu7` (`node_behind`: the server's node hasn't
 reached NU8, so another server will take it), `transaction has wrong consensus branch id for block network upgrade`
 (`outdated_app`), `invalid consensus branch id` (`node_behind` when the transaction is given and names an upgrade
-this module knows, since the node is the one that doesn't know it; otherwise `unknown`), `expiry Height(…) must be less
+this module knows, since the node is the one that doesn't know it; otherwise `unknown`). Given the transaction and the
+height, an `incorrect` or `wrong consensus branch id` refusal of a transaction built for the upgrade the network is on is
+`node_behind` too: the server's node is still on an older upgrade (syncing, stuck, or on a chain that stopped there),
+so another server will take it. Without the transaction it stays `outdated_app`, the common case. The other refusals: `expiry Height(…) must be less
 than the maximum …` (`bad_transaction`), and `transaction must not be mined at a block … greater than its expiry …` or `best chain tip has
 reached transaction expiry height` (`expired`).
 

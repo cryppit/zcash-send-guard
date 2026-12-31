@@ -208,7 +208,8 @@ export function checkTxAcceptance(txHex: string, ctx: { network: Network; height
 export interface SendErrorExplanation {
   /**
    * outdated_app: the node refused a transaction built for another upgrade or in a retired format (the app needs an
-   * update). node_behind: the node refused a format the network accepts, so the server's node is the one out of date.
+   * update). node_behind: the node refused a format the network accepts, or a transaction built for the upgrade the network is on,
+   * so the server's node is the one out of date.
    * expired: the transaction passed its expiry height before it was mined. bad_transaction: the app built a transaction
    * no node accepts (an expiry above the maximum, a branch ID no upgrade uses). unknown: not an error this module knows.
    */
@@ -262,6 +263,11 @@ export function explainSendError(input: { error: string; txHex?: string; network
   if (!/(?:incorrect|wrong) consensus branch id/i.test(input.error)) return { code: "unknown", message: null };
   if (input.txHex && input.network && input.height !== undefined) {
     const c = checkTxUpgrade(input.txHex, { network: input.network, height: input.height });
+    if (c.ok === true && c.txUpgrade) {
+      // Built for the upgrade the network is on, yet refused for its branch ID: the node validates against an older
+      // upgrade (still syncing, stuck, or on a chain that stopped there). The app is right; the server is behind.
+      return { code: "node_behind", appUpgrade: c.txUpgrade, networkUpgrade: c.networkUpgrade ?? undefined, message: `The server this app sends through is behind: the transaction is built for ${c.txUpgrade}, the upgrade the network is on, but the server's node refused it as built for the wrong upgrade, so it is still on an older one. ${SAFE} Try another server, or ask its operator to update or finish syncing.` };
+    }
     if (c.ok === false && c.txUpgrade && c.networkUpgrade) {
       const known = [...BRANCH_IDS.values()].includes(c.txUpgrade);
       return { code: known ? "outdated_app" : "bad_transaction", message: c.message, appUpgrade: c.txUpgrade, networkUpgrade: c.networkUpgrade };
