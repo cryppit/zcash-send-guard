@@ -1,6 +1,8 @@
 import type { Network } from "./decode.ts";
 /** Consensus branch IDs and the upgrade each names (zcash_protocol 0.12.0 BranchId). */
 export declare const BRANCH_IDS: ReadonlyMap<number, string>;
+/** The consensus branch ID for a block at `height` from NU5 on, or null before NU5. */
+export declare function branchIdAt(network: Network, height: number): number | null;
 /** The upgrade in effect for a block at `height`, or null when this module can't say. */
 export declare function upgradeAt(network: Network, height: number): {
     name: string;

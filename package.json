@@ -1,6 +1,6 @@
 {
   "name": "zcash-send-guard",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "description": "Can this Zcash address be paid from these funds, and where will the payment land? Recipient payability per ZIPs 316, 320, 326, 2006, 219 and 273, with no dependencies.",
   "keywords": [
     "zcash",
@@ -54,8 +54,8 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",
-    "vectors": "node src/make-vectors.ts > vectors/payability.json",
-    "vectors:rebuild": "node src/make-rebuild-vectors.ts > vectors/rebuild.json",
+    "vectors": "node src/make-vectors.ts > vectors/payability.json.tmp && mv vectors/payability.json.tmp vectors/payability.json",
+    "vectors:rebuild": "node src/make-rebuild-vectors.ts > vectors/rebuild.json.tmp && mv vectors/rebuild.json.tmp vectors/rebuild.json",
     "upstream": "python3 upstream/payability_vectors.py && python3 -m unittest discover -s upstream -p 'test_*.py'",
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.cjs.json && node -e \"require('fs').writeFileSync('dist/cjs/package.json', '{\\\"type\\\":\\\"commonjs\\\"}\\n')\""
   },

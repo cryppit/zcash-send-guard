@@ -58,6 +58,8 @@ export interface SendContext {
      */
     closedHeights?: Partial<Record<ClosablePool, number>>;
 }
+/** Why a receiver of a Unified Address was passed over (Verdict.skipped). */
+export type SkipReason = "pool_frozen" | "pool_closed" | "sender_cannot_build" | "funds_not_allowed" | "coinbase_not_allowed";
 export interface Verdict {
     verdict: VerdictCode;
     lands?: Lands;
@@ -80,6 +82,15 @@ export interface Verdict {
     /** A more preferred receiver in the Unified Address was skipped (because its pool is frozen or closed, the sender
      *  can't build shielded outputs, or after NU8 its Sapling receiver can't be paid from these funds: ZIP 219, ZIP 316). */
     fallback?: boolean;
+    /**
+     * Unified Addresses: each receiver passed over before the one this verdict is about (or all of them, when none can be
+     * paid), in preference order, with the reason. Receivers after the chosen one are never reached and aren't listed.
+     * Absent when nothing was passed over.
+     */
+    skipped?: {
+        receiver: ReceiverKind;
+        reason: SkipReason;
+    }[];
     /** The ZIP rule(s) behind the verdict. */
     rule: string;
     /** One or two plain sentences for the user. */

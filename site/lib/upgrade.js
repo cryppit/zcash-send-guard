@@ -35,6 +35,22 @@ const EPOCHS = {
         { height: ACTIVATION.nu6_3.test, name: "NU6.3", branchId: 0x37a5_165b },
     ],
 };
+/**
+ * Every upgrade from NU5 on, oldest first, as in librustzcash (zcash_protocol consensus.rs). Only branchIdAt reads it:
+ * upgradeAt keeps its narrower list, since the send checks built on it only judge transactions from NU6.3 on.
+ */
+const SCHEDULE = {
+    main: [[1_687_104, 0xc2d6_d0b4], [2_726_400, 0xc8e7_1055], [3_146_400, 0x4dec_4df0], [3_364_600, 0x5437_f330], [ACTIVATION.nu6_3.main, 0x37a5_165b], [3_543_405, 0x7719_0ad9], [ACTIVATION.nu8.main, 0x42e1_3092]],
+    test: [[1_842_420, 0xc2d6_d0b4], [2_976_000, 0xc8e7_1055], [3_536_500, 0x4dec_4df0], [4_052_000, 0x5437_f330], [ACTIVATION.nu6_3.test, 0x37a5_165b], [4_465_026, 0x7719_0ad9], [ACTIVATION.nu8.test, 0x42e1_3092]],
+};
+/** The consensus branch ID for a block at `height` from NU5 on, or null before NU5. */
+export function branchIdAt(network, height) {
+    let id = null;
+    for (const [h, b] of SCHEDULE[network])
+        if (height >= h)
+            id = b;
+    return id;
+}
 /** The upgrade in effect for a block at `height`, or null when this module can't say. */
 export function upgradeAt(network, height) {
     const list = EPOCHS[network];

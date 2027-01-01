@@ -79,6 +79,7 @@ checkRecipient("u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7
 });
 // {
 //   verdict: "pay_public", lands: "transparent", receiver: "p2pkh", public: true, memo: false, fallback: true,
+//   skipped: [{ receiver: "sapling", reason: "funds_not_allowed" }],
 //   rule: "ZIP 219, ZIP 316",
 //   message: "Since NU8 this address's Sapling receiver can't be paid from shielded (Ironwood) funds, so the
 //             payment goes to its transparent receiver and will be public. Confirm before sending."
@@ -377,8 +378,11 @@ ZIP Editors assign numbers.
 
 ## Vectors
 
-[`vectors/payability.json`](vectors/payability.json) holds the expected verdict, landing pool, receiver and fallback
-flag for 507 cases, and `recheckAt` where one applies. Every case whose address has an expiry height states its
+[`vectors/payability.json`](vectors/payability.json) (schema 2) holds the expected verdict, landing pool, receiver and
+fallback flag for 531 cases, and `recheckAt` where one applies. Next to `expect`, each case also gives the address's
+`receivers` in preference order, the `branchId` at its height, whether the chosen receiver carries a `memo`, and
+`skipped`: each receiver passed over and why (116 cases). 24 cases add a ZIP 321 `request` with a memo and `memoLost`
+(true in 5). Every case whose address has an expiry height states its
 `expiryDelta`, so no default is assumed. Addresses come from zcash-test-vectors where one exists, or are built from its
 receiver bytes.
 Every address with a Sapling receiver is tested one block before, at, and one block after the NU6.3 and NU8
@@ -389,12 +393,12 @@ freeze before NU6.3. 108 cases set `closedHeights` the same way (5 of them with 
 pool's closure before NU6.3 and after it.
 129 cases carry `"scope": "library"`: the 125 coinbase cases and the 4 that pass the deprecated `allowPublicFallback`
 (they now give the same answers as without it). They test this library's own answers and are not conformance cases for
-the draft ZIP; the other 378 are. Each coinbase case that pays a fallback receiver carries a `note` naming every reason a
+the draft ZIP; the other 402 are. Each coinbase case that pays a fallback receiver carries a `note` naming every reason a
 receiver was skipped: a frozen pool, a closed pool, or the Sapling receiver that can't be paid after NU8 (ZIP 219, ZIP
 316). In 3.0.0, 24 conformance cases changed from `cannot_pay_from_these_funds` to `pay_public` at the transparent
 receiver.
 
-Next to `expect`, `spentTotalPublic` (24 cases) and `crossingAmountPublic` (43 cases) say what becomes public beyond the
+Next to `expect`, `spentTotalPublic` (24 cases) and `crossingAmountPublic` (46 cases) say what becomes public beyond the
 verdict: the total spent from a pool closed to note creation, and the amount crossing between pools when a shielded
 payment lands in another pool than its funds. Each is present only where it is true; 3 cases carry both.
 

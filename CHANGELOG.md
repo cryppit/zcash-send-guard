@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.1.0 (2027-01-01)
+
+**Every verdict on a unified address now says which receivers were passed over and why, and the vectors record it,
+so two wallets can't pass the same case for different reasons.** Asked for on the ZCG application thread
+(https://forum.zcashcommunity.com/t/60694).
+
+- Added: `Verdict.skipped`, each receiver passed over before the one the verdict is about (all of them when none can
+  be paid), in preference order, with a `SkipReason`: `pool_frozen`, `pool_closed`, `sender_cannot_build`,
+  `funds_not_allowed` (ZIP 219) or `coinbase_not_allowed` (ZIP 219, ZIP 213). Absent when nothing was passed over. No
+  verdict changes; every `fallback: true` now comes with at least one `skipped` entry.
+- Added: `branchIdAt(network, height)`, the consensus branch ID from NU5 to NU8 as in librustzcash, or null before NU5.
+  `upgradeAt` is unchanged.
+- Vectors, schema 2 (`schemaVersion: 2`): next to `expect`, so a reader comparing `expect` as a whole still passes,
+  each case now has `receivers`, `branchId`, `memo` and `skipped`. The 507 existing cases are otherwise unchanged; 116
+  cases name a skipped receiver. 24 new payment-link cases carry a ZIP 321 `request` with a memo and `memoLost`, which is
+  true in 5 of them. Design note: `docs/2027-01-01-vector-schema-v2.md`.
+- Fixed: `npm run vectors` and `npm run vectors:rebuild` write to a temporary file first, so a failed run no longer
+  empties the committed file.
+
 ## 3.0.1 (2026-12-31)
 
 **A send refused for its branch ID by a server that is behind no longer tells the user to update a correct app.**

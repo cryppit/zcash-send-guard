@@ -149,17 +149,23 @@ function verdictFor(address, ctx) {
         return { verdict: "expired", ...expiry, rule: "ZIP 316 Revision 2", message: "This address has expired. Ask the recipient for a new address." };
     }
     const r = d.receivers;
+    const passed = [];
+    const done = (v) => (passed.length ? { ...v, skipped: [...passed] } : v);
     // Priority list: ZIP 316 (Orchard, Sapling, transparent), with the ZIP 273 PQ receiver after Orchard. A UA with a
     // PQ receiver holds no Sapling or transparent receiver, so the PQ receiver's place relative to them never matters.
     // A receiver whose landing pool is frozen or closed to note creation is skipped as if the address didn't have it: no
     // sender can pay it.
     let skippedUnsupported = false;
     const skipped = new Set();
-    const skip = (pool) => {
-        if (frozen(pool))
+    const skip = (pool, receiver) => {
+        if (frozen(pool)) {
             skipped.add("frozen");
-        else if (closed(pool))
+            passed.push({ receiver, reason: "pool_frozen" });
+        }
+        else if (closed(pool)) {
             skipped.add("closed");
+            passed.push({ receiver, reason: "pool_closed" });
+        }
         else
             return false;
         return true;
@@ -168,62 +174,68 @@ function verdictFor(address, ctx) {
     const inPool = () => (skipped.has("frozen") ? "a frozen pool" : "a pool closed to new notes");
     const inPools = () => (skipped.has("frozen") && skipped.has("closed") ? "pools that are frozen or closed to new notes" : skipped.has("frozen") ? "frozen pools" : "pools closed to new notes");
     const orchardLands = active("nu6_3") ? "ironwood" : "orchard";
-    if (r.orchard && skip(orchardLands)) { /* skipped */ }
-    else if (r.orchard && !caps.shielded)
+    if (r.orchard && skip(orchardLands, "orchard")) { /* skipped */ }
+    else if (r.orchard && !caps.shielded) {
         skippedUnsupported = true;
+        passed.push({ receiver: "orchard", reason: "sender_cannot_build" });
+    }
     else if (r.orchard) {
         const ironwood = active("nu6_3");
-        return { verdict: "pay", lands: ironwood ? "ironwood" : "orchard", receiver: "orchard", public: false, memo: true, ...expiry, rule: ironwood ? "ZIP 316, ZIP 326" : "ZIP 316", message: "The payment will be shielded." };
+        return done({ verdict: "pay", lands: ironwood ? "ironwood" : "orchard", receiver: "orchard", public: false, memo: true, ...expiry, rule: ironwood ? "ZIP 316, ZIP 326" : "ZIP 316", message: "The payment will be shielded." });
     }
     if (r.pq) {
         const definedAt = PQ_SCHEMES[r.pq.scheme];
         if (definedAt === undefined) {
-            return { verdict: "not_yet_payable", receiver: "pq", ...expiry, rule: "ZIP 273", message: `This post-quantum address uses signature scheme ${r.pq.scheme}, which isn't defined yet, so a payment to it would be rejected.` };
+            return done({ verdict: "not_yet_payable", receiver: "pq", ...expiry, rule: "ZIP 273", message: `This post-quantum address uses signature scheme ${r.pq.scheme}, which isn't defined yet, so a payment to it would be rejected.` });
         }
         if (!active(definedAt)) {
-            return { verdict: "not_yet_payable", receiver: "pq", ...expiry, rule: "ZIP 273, ZIP 280", message: "This post-quantum address can be paid only once NU8 is active." };
+            return done({ verdict: "not_yet_payable", receiver: "pq", ...expiry, rule: "ZIP 273, ZIP 280", message: "This post-quantum address can be paid only once NU8 is active." });
         }
         if (!caps.pq) {
-            return { verdict: "wallet_cannot_pay", receiver: "pq", ...expiry, rule: "ZIP 273", message: "This is a valid post-quantum address, but this wallet can't pay post-quantum addresses yet." };
+            return done({ verdict: "wallet_cannot_pay", receiver: "pq", ...expiry, rule: "ZIP 273", message: "This is a valid post-quantum address, but this wallet can't pay post-quantum addresses yet." });
         }
         if (skipped.size) {
-            return { verdict: "pay_public", lands: "pq", receiver: "pq", public: true, memo: false, fallback: true, ...expiry, rule: `${skipRule()}, ZIP 273`, message: `This address's Orchard receiver is in ${inPool()}, so the payment goes to its post-quantum receiver: the payment and the amount will be public. Confirm before sending.` };
+            return done({ verdict: "pay_public", lands: "pq", receiver: "pq", public: true, memo: false, fallback: true, ...expiry, rule: `${skipRule()}, ZIP 273`, message: `This address's Orchard receiver is in ${inPool()}, so the payment goes to its post-quantum receiver: the payment and the amount will be public. Confirm before sending.` });
         }
-        return { verdict: "pay_public", lands: "pq", receiver: "pq", public: true, memo: false, ...expiry, rule: "ZIP 273", message: "This is a post-quantum transparent address: the payment and the amount will be public." };
+        return done({ verdict: "pay_public", lands: "pq", receiver: "pq", public: true, memo: false, ...expiry, rule: "ZIP 273", message: "This is a post-quantum transparent address: the payment and the amount will be public." });
     }
     const transparent = r.p2pkh ? "p2pkh" : r.p2sh ? "p2sh" : undefined;
     let fallback = false;
     // If the Orchard receiver was skipped, a later message says so first, so the user knows why it wasn't paid.
     const orchardWhy = skipped.size ? `This address's Orchard receiver is in ${inPool()}. ` : "";
     const ruleWhy = skipped.size ? `${skipRule()}, ` : "";
-    if (r.sapling && skip("sapling")) { /* skipped */ }
-    else if (r.sapling && !caps.shielded)
+    if (r.sapling && skip("sapling", "sapling")) { /* skipped */ }
+    else if (r.sapling && !caps.shielded) {
         skippedUnsupported = true;
+        passed.push({ receiver: "sapling", reason: "sender_cannot_build" });
+    }
     else if (r.sapling) {
         if (!active("nu8") || ctx.funds === "sapling") {
             if (skipped.size)
-                return { verdict: "pay", lands: "sapling", receiver: "sapling", public: false, memo: true, fallback: true, ...expiry, rule: `${skipRule()}, ZIP 316`, message: `This address's Orchard receiver is in ${inPool()}, so the payment goes to its Sapling receiver. It will be shielded (Sapling).` };
-            return { verdict: "pay", lands: "sapling", receiver: "sapling", public: false, memo: true, ...expiry, rule: "ZIP 316", message: "The payment will be shielded (Sapling)." };
+                return done({ verdict: "pay", lands: "sapling", receiver: "sapling", public: false, memo: true, fallback: true, ...expiry, rule: `${skipRule()}, ZIP 316`, message: `This address's Orchard receiver is in ${inPool()}, so the payment goes to its Sapling receiver. It will be shielded (Sapling).` });
+            return done({ verdict: "pay", lands: "sapling", receiver: "sapling", public: false, memo: true, ...expiry, rule: "ZIP 316", message: "The payment will be shielded (Sapling)." });
         }
         if (coinbase && transparent) {
-            return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 213`, message: `${orchardWhy}Since NU8 a block reward can't go to this address's Sapling receiver, so it goes to the transparent receiver. ${COINBASE_TRANSPARENT}` };
+            passed.push({ receiver: "sapling", reason: "coinbase_not_allowed" });
+            return done({ verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 213`, message: `${orchardWhy}Since NU8 a block reward can't go to this address's Sapling receiver, so it goes to the transparent receiver. ${COINBASE_TRANSPARENT}` });
         }
         // ZIP 316: a Sender skips a receiver that another rule forbids it to pay (here ZIP 219) and uses the next one.
         if (!transparent) {
-            return { verdict: "cannot_pay_from_these_funds", receiver: "sapling", ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 316`, message: `${orchardWhy}Since NU8, this address's Sapling receiver can only be paid from Sapling funds. Pay from Sapling funds, or ask the recipient for a new unified address.` };
+            return done({ verdict: "cannot_pay_from_these_funds", receiver: "sapling", ...expiry, rule: `${ruleWhy}ZIP 219, ZIP 316`, message: `${orchardWhy}Since NU8, this address's Sapling receiver can only be paid from Sapling funds. Pay from Sapling funds, or ask the recipient for a new unified address.` });
         }
+        passed.push({ receiver: "sapling", reason: "funds_not_allowed" });
         fallback = true;
     }
     if (transparent && skipped.size && !fallback) {
-        return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: `${skipRule()}, ZIP 316`, message: coinbase ? `This address's shielded receivers are in ${inPools()}, so the block reward goes to its transparent receiver. ${COINBASE_TRANSPARENT}` : `This address's shielded receivers are in ${inPools()}, so the payment goes to its transparent receiver and will be public. Confirm before sending.` };
+        return done({ verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: `${skipRule()}, ZIP 316`, message: coinbase ? `This address's shielded receivers are in ${inPools()}, so the block reward goes to its transparent receiver. ${COINBASE_TRANSPARENT}` : `This address's shielded receivers are in ${inPools()}, so the payment goes to its transparent receiver and will be public. Confirm before sending.` });
     }
     if (transparent && skippedUnsupported) {
-        return { verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: "ZIP 316", message: "This wallet can only send transparent payments, so it pays this address's transparent receiver. The payment will be public, although the recipient can also receive shielded payments." };
+        return done({ verdict: "pay_public", lands: "transparent", receiver: transparent, public: true, memo: false, fallback: true, ...expiry, rule: "ZIP 316", message: "This wallet can only send transparent payments, so it pays this address's transparent receiver. The payment will be public, although the recipient can also receive shielded payments." });
     }
     if (transparent) {
         const plain = "The payment will go to this address's transparent receiver and will be public.";
         const saplingSkipped = `${orchardWhy}Since NU8 this address's Sapling receiver can't be paid from ${FUNDS_NAME[ctx.funds]} funds, so the payment goes to its transparent receiver and will be public. Confirm before sending.`;
-        return {
+        return done({
             verdict: "pay_public",
             lands: "transparent",
             receiver: transparent,
@@ -233,16 +245,16 @@ function verdictFor(address, ctx) {
             ...expiry,
             rule: fallback ? `${ruleWhy}ZIP 219, ZIP 316` : "ZIP 316",
             message: fallback ? saplingSkipped : plain,
-        };
+        });
     }
     if (skipped.has("frozen")) {
         const also = skipped.has("closed") ? " or closed to new notes" : "";
-        return { verdict: "pool_frozen", ...expiry, rule: skipRule(), message: `This address can't be paid: its receivers are in frozen pools${also}. Ask the recipient for an address in a pool that isn't frozen${also}.` };
+        return done({ verdict: "pool_frozen", ...expiry, rule: skipRule(), message: `This address can't be paid: its receivers are in frozen pools${also}. Ask the recipient for an address in a pool that isn't frozen${also}.` });
     }
     if (skipped.has("closed")) {
-        return { verdict: "pool_closed", ...expiry, rule: CLOSE_RULE, message: "This address can't be paid: its receivers are in pools closed to new notes, so no wallet can pay into them. Ask the recipient for an address with a receiver that can still be paid." };
+        return done({ verdict: "pool_closed", ...expiry, rule: CLOSE_RULE, message: "This address can't be paid: its receivers are in pools closed to new notes, so no wallet can pay into them. Ask the recipient for an address with a receiver that can still be paid." });
     }
-    return { verdict: "wallet_cannot_pay", ...expiry, rule: "ZIP 316", message: skippedUnsupported ? "This address only has shielded receivers, and this wallet can only send transparent payments." : "This address has no receiver this software can pay. Ask the recipient for another address." };
+    return done({ verdict: "wallet_cannot_pay", ...expiry, rule: "ZIP 316", message: skippedUnsupported ? "This address only has shielded receivers, and this wallet can only send transparent payments." : "This address has no receiver this software can pay. Ask the recipient for another address." });
 }
 /** The verdict for each funding pool that can exist at the given height, for UIs that ask before the user picks funds. */
 export function whoCanPay(address, ctx) {
