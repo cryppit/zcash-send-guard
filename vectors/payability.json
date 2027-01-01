@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "description": "Recipient payability vectors (draft ZIP Recipient Payability), schema 2. Next to expect (so that comparing expect as a whole still works): receivers, the kinds the address holds in ZIP 316 preference order (orchard, pq, sapling, p2pkh, p2sh; one entry for an address that isn't unified, none for one that can't be decoded); branchId, the consensus branch ID at context.height (null without a height); memo, whether the chosen receiver carries a memo (null when nothing is paid); skipped, each receiver of a unified address passed over before the verdict's one (all of them when none can be paid), in preference order, with its reason: pool_frozen, pool_closed, sender_cannot_build, funds_not_allowed (ZIP 219) or coinbase_not_allowed (ZIP 219, ZIP 213). context.height is the height of the block the payment is mined in; every case whose address has an expiry height states context.expiryDelta (nExpiryHeight = height + expiryDelta; coinbase uses its own height); with no context.height or no context.time, an address with an expiry height or time gets cannot_verify_expiry; context.freezeHeights, when present, gives freeze heights per pool (draft ZIP Emergency Freeze of Shielded Pools; no height is set on any network, so these cases use a made-up one): a pool is frozen at every height at or above its freeze height, funds in a frozen pool pay nothing, and a receiver whose landing pool is frozen is skipped (expect.fallback true when another receiver is paid, verdict pool_frozen when none is left); context.closedHeights, when present, gives heights from which pools are closed to note creation (draft ZIP Closing the Sapling and Orchard Pools to Note Creation; also made-up heights): funds in a closed pool can still pay, a receiver whose landing pool is closed is skipped (verdict pool_closed when none is left), and a freeze of a pool wins over its closure; expect.recheckAt is the next height at which the verdict could change, or null; sender capabilities tex, revision2 and pq default to true. Next to expect, spentTotalPublic is true when the funds are in a closed pool, so the total spent from it is public, and crossingAmountPublic is true when a shielded payment lands in another pool than its funds, so the amount crossing between the pools is public; an absent flag means false. After NU8, a Unified Address whose Sapling receiver can't be paid from these funds (ZIP 219) is paid at its transparent receiver if it has one (pay_public, expect.fallback true), as ZIP 316 now requires (https://zips.z.cash/zip-0316). Cases with scope \"library\" are not conformance cases for the draft ZIP: coinbase as a funding source, and the library's deprecated allowPublicFallback option, which has had no effect since 3.0.0.",
+  "description": "Recipient payability vectors (draft ZIP Recipient Payability), schema 2. Next to expect (so that comparing expect as a whole still works): receivers, the kinds the address holds in ZIP 316 preference order (orchard, pq, sapling, p2pkh, p2sh; one entry for an address that isn't unified, none for one that can't be decoded); branchId, the consensus branch ID at context.height (null without a height); memo, whether the chosen receiver carries a memo (null when nothing is paid); skipped, each receiver of a unified address passed over before the verdict's one (all of them when none can be paid), in preference order, with its reason: pool_frozen, pool_closed, sender_cannot_build, funds_not_allowed (ZIP 219) or coinbase_not_allowed (ZIP 219, ZIP 213). Cases with request also give a ZIP 321 payment link for the same address and context with a memo (\"hi\"); memoLost is true when the receiver the payment goes to can't carry it (checkPaymentRequest). context.height is the height of the block the payment is mined in; every case whose address has an expiry height states context.expiryDelta (nExpiryHeight = height + expiryDelta; coinbase uses its own height); with no context.height or no context.time, an address with an expiry height or time gets cannot_verify_expiry; context.freezeHeights, when present, gives freeze heights per pool (draft ZIP Emergency Freeze of Shielded Pools; no height is set on any network, so these cases use a made-up one): a pool is frozen at every height at or above its freeze height, funds in a frozen pool pay nothing, and a receiver whose landing pool is frozen is skipped (expect.fallback true when another receiver is paid, verdict pool_frozen when none is left); context.closedHeights, when present, gives heights from which pools are closed to note creation (draft ZIP Closing the Sapling and Orchard Pools to Note Creation; also made-up heights): funds in a closed pool can still pay, a receiver whose landing pool is closed is skipped (verdict pool_closed when none is left), and a freeze of a pool wins over its closure; expect.recheckAt is the next height at which the verdict could change, or null; sender capabilities tex, revision2 and pq default to true. Next to expect, spentTotalPublic is true when the funds are in a closed pool, so the total spent from it is public, and crossingAmountPublic is true when a shielded payment lands in another pool than its funds, so the amount crossing between the pools is public; an absent flag means false. After NU8, a Unified Address whose Sapling receiver can't be paid from these funds (ZIP 219) is paid at its transparent receiver if it has one (pay_public, expect.fallback true), as ZIP 316 now requires (https://zips.z.cash/zip-0316). Cases with scope \"library\" are not conformance cases for the draft ZIP: coinbase as a funding source, and the library's deprecated allowPublicFallback option, which has had no effect since 3.0.0.",
   "source": "https://github.com/cryppit/zcash-send-guard",
   "cases": [
     {
@@ -13531,6 +13531,682 @@
       "branchId": 1122054290,
       "memo": true,
       "skipped": []
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling + Orchard; link with a memo; after NU8; from transparent",
+      "address": "u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling + Orchard; link with a memo; after NU8; from sapling",
+      "address": "u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "sapling"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7?amount=1&memo=aGk",
+      "memoLost": false,
+      "crossingAmountPublic": true
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling + Orchard; link with a memo; after NU8; from ironwood",
+      "address": "u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "ironwood"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling + Orchard; link with a memo; after NU8; transparent-only sender",
+      "address": "u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent",
+        "sender": {
+          "shielded": false
+        }
+      },
+      "expect": {
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": false,
+      "skipped": [
+        {
+          "receiver": "orchard",
+          "reason": "sender_cannot_build"
+        },
+        {
+          "receiver": "sapling",
+          "reason": "sender_cannot_build"
+        }
+      ],
+      "request": "zcash:u1m2p65qdnhexpfcmejjf6hjqd485xwfsrlf3cvc6wx5xhwrcq8myrdlqyhdpklz5d87ct0epfty0cr9d6q9fqtycx0j3vdhc2tzmkeejhtdqj3zrjqk3dd5ufpqkmueg89e6a6alvpaaxcx4fxsxqk4yj7g8dayn94d3afrsx66m3vq4rk03hc0ufmtkcm8wca7xja42f9kjau9708z7?amount=1&memo=aGk",
+      "memoLost": true
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); link with a memo; after NU8; from transparent",
+      "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent"
+      },
+      "expect": {
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": false,
+      "skipped": [
+        {
+          "receiver": "sapling",
+          "reason": "funds_not_allowed"
+        }
+      ],
+      "request": "zcash:u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf?amount=1&memo=aGk",
+      "memoLost": true
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); link with a memo; after NU8; from sapling",
+      "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "sapling"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "sapling",
+        "receiver": "sapling",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); link with a memo; after NU8; from ironwood",
+      "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "ironwood"
+      },
+      "expect": {
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": false,
+      "skipped": [
+        {
+          "receiver": "sapling",
+          "reason": "funds_not_allowed"
+        }
+      ],
+      "request": "zcash:u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf?amount=1&memo=aGk",
+      "memoLost": true
+    },
+    {
+      "name": "R0 UA, P2PKH + Sapling (zcash-test-vectors unified_address #0); link with a memo; after NU8; transparent-only sender",
+      "address": "u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent",
+        "sender": {
+          "shielded": false
+        }
+      },
+      "expect": {
+        "verdict": "pay_public",
+        "lands": "transparent",
+        "receiver": "p2pkh",
+        "public": true,
+        "fallback": true,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling",
+        "p2pkh"
+      ],
+      "branchId": 1122054290,
+      "memo": false,
+      "skipped": [
+        {
+          "receiver": "sapling",
+          "reason": "sender_cannot_build"
+        }
+      ],
+      "request": "zcash:u1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqcetkxf?amount=1&memo=aGk",
+      "memoLost": true
+    },
+    {
+      "name": "R0 UA, Sapling only; link with a memo; after NU8; from transparent",
+      "address": "u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent"
+      },
+      "expect": {
+        "verdict": "cannot_pay_from_these_funds",
+        "lands": null,
+        "receiver": "sapling",
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [],
+      "request": "zcash:u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R0 UA, Sapling only; link with a memo; after NU8; from sapling",
+      "address": "u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "sapling"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "sapling",
+        "receiver": "sapling",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R0 UA, Sapling only; link with a memo; after NU8; from ironwood",
+      "address": "u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "ironwood"
+      },
+      "expect": {
+        "verdict": "cannot_pay_from_these_funds",
+        "lands": null,
+        "receiver": "sapling",
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [],
+      "request": "zcash:u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R0 UA, Sapling only; link with a memo; after NU8; transparent-only sender",
+      "address": "u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent",
+        "sender": {
+          "shielded": false
+        }
+      },
+      "expect": {
+        "verdict": "wallet_cannot_pay",
+        "lands": null,
+        "receiver": null,
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [
+        {
+          "receiver": "sapling",
+          "reason": "sender_cannot_build"
+        }
+      ],
+      "request": "zcash:u1eu3dyegpyue9fkk6e0ac8x3jdylk90uu8uxfvwshwd4xylgfc9h8x2wfxvrttgf5xrfr2je9w8ur8qgrc29cex2ddd6gwhfxgvtkyszf?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R2 zu, Orchard only; link with a memo; after NU8; from transparent",
+      "address": "zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R2 zu, Orchard only; link with a memo; after NU8; from sapling",
+      "address": "zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "sapling"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36?amount=1&memo=aGk",
+      "memoLost": false,
+      "crossingAmountPublic": true
+    },
+    {
+      "name": "R2 zu, Orchard only; link with a memo; after NU8; from ironwood",
+      "address": "zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "ironwood"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R2 zu, Orchard only; link with a memo; after NU8; transparent-only sender",
+      "address": "zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent",
+        "sender": {
+          "shielded": false
+        }
+      },
+      "expect": {
+        "verdict": "wallet_cannot_pay",
+        "lands": null,
+        "receiver": null,
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [
+        {
+          "receiver": "orchard",
+          "reason": "sender_cannot_build"
+        }
+      ],
+      "request": "zcash:zu1vwlpny68nkeeltp20e6sxyhkh34uf30yctn4pk4jmucqaw9tj4j4c05czhk9hs3y8jw907az65uedwvh7u2vsyns2st8rukef5zmmx36?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R2 tu, Orchard + PQ; link with a memo; after NU8; from transparent",
+      "address": "tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "pq"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R2 tu, Orchard + PQ; link with a memo; after NU8; from sapling",
+      "address": "tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "sapling"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "pq"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc?amount=1&memo=aGk",
+      "memoLost": false,
+      "crossingAmountPublic": true
+    },
+    {
+      "name": "R2 tu, Orchard + PQ; link with a memo; after NU8; from ironwood",
+      "address": "tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "ironwood"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "ironwood",
+        "receiver": "orchard",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "pq"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "R2 tu, Orchard + PQ; link with a memo; after NU8; transparent-only sender",
+      "address": "tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent",
+        "sender": {
+          "shielded": false
+        }
+      },
+      "expect": {
+        "verdict": "pay_public",
+        "lands": "pq",
+        "receiver": "pq",
+        "public": true,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "orchard",
+        "pq"
+      ],
+      "branchId": 1122054290,
+      "memo": false,
+      "skipped": [
+        {
+          "receiver": "orchard",
+          "reason": "sender_cannot_build"
+        }
+      ],
+      "request": "zcash:tu1tygzf20yvmem7yztyp2j3kzg3stht2wncaadduv84z8ru9auh0gwwj4jg20y9vym4uwpr7jhmtpe2nr27h8rkg02jt6787t7qyhus5at6jesfcvwndmul6nzkc3kwny3sxulga4twn25gtfg9lp7u27gdy0lwpfc?amount=1&memo=aGk",
+      "memoLost": true
+    },
+    {
+      "name": "Sapling zs1; link with a memo; after NU8; from transparent",
+      "address": "zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent"
+      },
+      "expect": {
+        "verdict": "cannot_pay_from_these_funds",
+        "lands": null,
+        "receiver": "sapling",
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [],
+      "request": "zcash:zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "Sapling zs1; link with a memo; after NU8; from sapling",
+      "address": "zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "sapling"
+      },
+      "expect": {
+        "verdict": "pay",
+        "lands": "sapling",
+        "receiver": "sapling",
+        "public": false,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": true,
+      "skipped": [],
+      "request": "zcash:zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "Sapling zs1; link with a memo; after NU8; from ironwood",
+      "address": "zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "ironwood"
+      },
+      "expect": {
+        "verdict": "cannot_pay_from_these_funds",
+        "lands": null,
+        "receiver": "sapling",
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [],
+      "request": "zcash:zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn?amount=1&memo=aGk",
+      "memoLost": false
+    },
+    {
+      "name": "Sapling zs1; link with a memo; after NU8; transparent-only sender",
+      "address": "zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn",
+      "context": {
+        "network": "main",
+        "height": 3685100,
+        "funds": "transparent",
+        "sender": {
+          "shielded": false
+        }
+      },
+      "expect": {
+        "verdict": "wallet_cannot_pay",
+        "lands": null,
+        "receiver": "sapling",
+        "public": null,
+        "fallback": null,
+        "recheckAt": null
+      },
+      "receivers": [
+        "sapling"
+      ],
+      "branchId": 1122054290,
+      "memo": null,
+      "skipped": [],
+      "request": "zcash:zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn?amount=1&memo=aGk",
+      "memoLost": false
     }
   ]
 }

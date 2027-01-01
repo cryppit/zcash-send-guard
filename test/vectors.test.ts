@@ -42,7 +42,10 @@ test("the flags next to expect follow from the context and the landing pool, and
     if (spent && crosses) both++;
   }
   // 24 since 3.0.0: two P2PKH + Sapling UA cases paid from a closed pool now pay the transparent receiver (ZIP 316).
-  assert.deepEqual([total, crossing, both], [24, 43, 3]);
+  // Schema 2 added 24 payment-link cases with a memo; 3 of them cross pools (Sapling or Ironwood funds paying the
+  // other pool), none spends from a closed pool. The counts without them are unchanged.
+  const links = cases.filter((c) => "request" in c && c.crossingAmountPublic).length;
+  assert.deepEqual([total, crossing - links, both, links], [24, 43, 3, 3]);
 });
 
 test("cases outside the draft ZIP (the deprecated public fallback option, coinbase) are labelled scope: library", () => {

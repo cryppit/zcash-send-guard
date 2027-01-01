@@ -26,7 +26,9 @@ whole still passes (built 1 Jan, commit after bd72e62):
 - `memo`: whether the chosen receiver carries a memo; null when nothing is paid.
 - `skipped`: from `Verdict.skipped`, each receiver passed over before the verdict's one (all of them when none can be
   paid), in preference order, `{ receiver, reason }`; `[]` when none. Receivers after the chosen one aren't listed.
-- Later (memo step): `request` cases with a ZIP 321 URI and `memoLost`.
+- `request` + `memoLost` (24 cases): a ZIP 321 link with a memo for 6 addresses (UA t+s+o, t+s, s; zu Orchard; tu
+  Orchard+PQ; zs1) from transparent, Sapling and Ironwood funds and a transparent-only sender, after NU8. memoLost true in
+  5, false in 19; it equals `memo === false`. PQ-only, transparent and TEX addresses are left out: ZIP 321 refuses a memo.
 
 Result on 507 cases: old fields identical in every case; 109 cases name a skipped receiver (pool_closed 49,
 pool_frozen 36, funds_not_allowed 27, coinbase_not_allowed 13, sender_cannot_build 3).

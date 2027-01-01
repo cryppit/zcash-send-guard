@@ -65,3 +65,20 @@ test("branchIdAt follows librustzcash's schedule one block before, at and after 
     });
   }
 });
+
+test("payment-link cases: a ZIP 321 request with a memo, and memoLost as checkPaymentRequest decides it", async () => {
+  const { checkPaymentRequest } = await import("../src/zip321.ts");
+  const links = cases.filter((c) => "request" in c) as (Case & { request: string; memoLost: boolean })[];
+  assert.ok(links.length >= 12, `only ${links.length} link cases`);
+  for (const c of links) {
+    assert.ok(c.request.startsWith(`zcash:${c.address}?`) && /[?&]memo=/.test(c.request), c.name);
+    const r = checkPaymentRequest(c.request, c.context);
+    assert.equal(r.request.ok, true, c.name);
+    assert.equal(r.payments.length, 1, c.name);
+    assert.equal(c.memoLost, r.payments[0]!.memoLost, c.name);
+    assert.ok(!("memoLost" in c.expect), c.name);
+  }
+  assert.ok(links.some((c) => c.memoLost) && links.some((c) => !c.memoLost), "both outcomes");
+  // A memo is lost exactly when something is paid and the chosen receiver can't carry one.
+  for (const c of links) assert.equal(c.memoLost, c.memo === false, c.name);
+});
